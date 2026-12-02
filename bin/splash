@@ -28,7 +28,7 @@ set_grub() {  # set_grub "new kernel options"
 
 case "${1:-help}" in
   on)
-    dpkg -s plymouth >/dev/null 2>&1 || sudo apt install -y plymouth
+    dpkg -s plymouth-label >/dev/null 2>&1 || sudo apt install -y plymouth plymouth-label
     copy_theme
     cur=$(grub_cmdline); new=$cur
     for o in quiet splash; do [[ " $new " == *" $o "* ]] || new="${new:+$new }$o"; done
