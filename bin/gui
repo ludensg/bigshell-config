@@ -3,12 +3,26 @@
 #   gui          start it (the monitor switches to it)
 #   gui stop     close it (back to the login screen)
 #   gui status   is it running
+#   gui remote   share it to your PC through SSH (see the steps it prints); gui remote stop
 # On the desktop: right-click for the menu, Super+Enter terminal, Super+D desk,
 # Super+S status board, Super+Q close a window.
 set -euo pipefail
 case "${1:-start}" in
   start) sudo systemctl start bigshell-gui && echo "desktop is up on the monitor (gui stop closes it)" ;;
   stop)  sudo systemctl stop bigshell-gui && echo "desktop closed" ;;
+  remote)
+    if [ "${2:-}" = stop ]; then pkill -u "$USER" -x x11vnc && echo "remote view stopped" || echo "remote view was not running"; exit; fi
+    command -v x11vnc >/dev/null || sudo apt install -y x11vnc
+    systemctl is-active -q bigshell-gui || { sudo systemctl start bigshell-gui; sleep 3; }
+    pgrep -u "$USER" -x x11vnc >/dev/null || x11vnc -display :1 -auth guess -localhost -rfbport 5901 \
+      -forever -shared -nopw -quiet -bg -o "$HOME/.cache/bigshell/x11vnc.log" >/dev/null
+    cat <<'TXT'
+remote view is on (only reachable through SSH). On your PC:
+  1. in a new terminal:   ssh -N -L 5901:localhost:5901 raiden@bigshell
+  2. open a VNC viewer (TigerVNC) and connect to:   localhost:5901
+The monitor and your PC show the same desktop. gui remote stop turns it off.
+TXT
+    ;;
   status) systemctl is-active bigshell-gui >/dev/null && echo "desktop running" || echo "desktop not running" ;;
-  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

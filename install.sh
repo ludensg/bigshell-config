@@ -48,7 +48,7 @@ command -v fc-cache >/dev/null && fc-cache -f "$HOME/.local/share/fonts" >/dev/n
 
 if [ "${1:-}" = "--gui" ]; then
   sudo apt install -y --no-install-recommends xserver-xorg-core xserver-xorg-input-libinput xinit \
-    x11-xserver-utils openbox tint2 alacritty libxkbcommon-x11-0 feh htop fontconfig
+    x11-xserver-utils openbox tint2 alacritty libxkbcommon-x11-0 feh htop fontconfig x11vnc
   fc-cache -f "$HOME/.local/share/fonts" >/dev/null
   sed "s|@USER@|$USER|; s|@GUI@|$REPO/gui|" "$REPO/gui/bigshell-gui.service.in" | sudo tee /etc/systemd/system/bigshell-gui.service >/dev/null
   sudo systemctl daemon-reload

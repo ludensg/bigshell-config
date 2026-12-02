@@ -50,6 +50,7 @@ sub "  Ctrl+b then d"  "leave the shared session running"
 gap
 head_ "GRAPHICAL DESKTOP (on the monitor)"
 cmd gui           "start it; gui stop closes it"
+sub "  gui remote"     "view it from your PC through SSH (VNC)"
 sub "  right-click"    "menu: terminal, desk, status, processes"
 sub "  Super+Enter"    "terminal (Super+D desk, Super+S status)"
 sub "  Super+Q"        "close a window"
