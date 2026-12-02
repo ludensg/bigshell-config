@@ -1,3 +1,5 @@
 #!/bin/sh
 # Launch the Big Shell terminal desktop from its own Python environment.
+PY="$HOME/.local/share/bigshell/venv/bin/python"
+"$PY" -c "import textual" 2>/dev/null || { echo "desk is not set up yet. Run: cd ~/bigshell-config && ./install.sh"; exit 1; }
 exec "$HOME/.local/share/bigshell/venv/bin/python" "$(dirname "$(readlink -f "$0")")/../desk/desk.py" "$@"

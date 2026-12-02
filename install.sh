@@ -25,8 +25,13 @@ touch "$HOME/.hushlogin"
 say ".bashrc hooks in place"
 
 VENV="$HOME/.local/share/bigshell/venv"
+# A venv made without python3-venv has python but no pip: start it over.
+[ -x "$VENV/bin/pip" ] || rm -rf "$VENV"
 if [ ! -x "$VENV/bin/python" ]; then
-  python3 -m venv "$VENV" || { echo "Install python3-venv first: sudo apt install -y python3-venv"; exit 1; }
+  if ! python3 -m venv "$VENV" 2>/dev/null; then
+    rm -rf "$VENV"; say "installing python3-venv (needs sudo)"
+    sudo apt install -y python3-venv && python3 -m venv "$VENV"
+  fi
 fi
 "$VENV/bin/pip" install -q --upgrade textual
 say "desk environment ready"
