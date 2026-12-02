@@ -1,0 +1,12 @@
+[Unit]
+Description=Big Shell console colours
+After=console-setup.service systemd-vconsole-setup.service
+Before=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "setvtrgb /etc/bigshell/vtrgb </dev/tty1"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# status: Big Shell status board. One screen, read-only, no sudo needed.
+e=$'\e[' N="${e}0m" C8="${e}90m" C7="${e}37m" C15="${e}97m" C2="${e}32m" C10="${e}92m" C9="${e}91m" C11="${e}93m" C13="${e}95m" U="${e}4m"
+h="─" rl="│" mk="■" bar="━" bg="─" dot="·" tl="┬" ml="┼" bl="┴"
+[ "$TERM" = linux ] && { h="-"; rl="|"; mk="#"; bar="="; bg="-"; dot="."; tl="+"; ml="+"; bl="+"; }
+W=$(tput cols 2>/dev/null || echo 80); [ "$W" -gt 78 ] && W=78; [ "$W" -lt 56 ] && W=56
+sep="  ${C8}${dot}${N} "
+col() { case $1 in ok) printf %s "$C2";; look) printf %s "$C13";; alert) printf %s "$C9";; *) printf %s "$C8";; esac; }
+meter() { # meter PERCENT WIDTH
+  local p=$1 w=$2 f s1 s2; f=$(( p * w / 100 )); printf -v s1 '%*s' "$f" ''; printf -v s2 '%*s' "$((w-f))" ''
+  local c=$C7; [ "$p" -ge 85 ] && c=$C11; [ "$p" -ge 95 ] && c=$C9
+  printf '%s%s%s%s%s' "$c" "${s1// /$bar}" "$C8" "${s2// /$bg}" "$N"; }
+rule() { local s; printf -v s '%*s' "$((W-3))" ''; printf '%s%s%s%s%s\n' "$C8" "$h$h" "$1" "${s// /$h}" "$N"; }
+# sect STATE NAME TEXT  -> marker coloured by state, name bright (dim if not set up)
+sect() { local nc=$C15; [ "$1" = off ] && nc=$C8; printf '  %s%s%s %s%-10s%s %s%s\n' "$(col "$1")" "$mk" "$N" "$nc" "$2" "$N" "$3" "$N"; }
+more() { printf '  %s%s%s %-10s %s%s\n' "$C8" "$rl" "$N" "" "$1" "$N"; }
+gap()  { printf '  %s%s%s\n' "$C8" "$rl" "$N"; }
+
+# ---------- gather ----------
+# SYSTEM
+read -r l1 l5 l15 _ < /proc/loadavg; ncpu=$(nproc)
+read -r _ a b c d _ < /proc/stat; sleep 0.25; read -r _ a2 b2 c2 d2 _ < /proc/stat
+busy=$(( (a2+b2+c2)-(a+b+c) )); tot=$(( busy + d2 - d )); cpu=$(( tot>0 ? busy*100/tot : 0 ))
+read -r mt mu <<<"$(free -b | awk '/^Mem:/{print $2, $3}')"; memp=$(( mu*100/mt ))
+memh=$(awk -v u="$mu" -v t="$mt" 'BEGIN{printf "%.1f/%.1fG", u/2^30, t/2^30}')
+temp=""; for dd in /sys/class/hwmon/hwmon*; do [ "$(cat "$dd/name" 2>/dev/null)" = coretemp ] && temp=$(( $(cat "$dd/temp1_input") / 1000 )) && break; done
+[ -z "$temp" ] && [ -r /sys/class/thermal/thermal_zone0/temp ] && temp=$(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 ))
+up=$(uptime -p | sed 's/^up //;s/ days\?/d/;s/ hours\?/h/;s/ minutes\?/m/g;s/,//g')
+s_sys=ok; [ "$memp" -ge 90 ] && s_sys=look
+s_pow=off; if [ -n "$temp" ]; then s_pow=ok; [ "$temp" -ge 80 ] && s_pow=look; [ "$temp" -ge 92 ] && s_pow=alert; fi
+# SERVICES
+failed=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}')
+nfail=$(printf '%s' "$failed" | grep -c .)
+# NETWORK
+lan=$(ip -4 -o addr show scope global 2>/dev/null | awk '$2!~/^tailscale/{print $2" "$4; exit}' | sed 's#/.*##')
+ts=$(command -v tailscale >/dev/null && timeout 1 tailscale ip -4 2>/dev/null | head -1)
+nssh=$(who | grep -c pts/)
+s_net=alert; [ -n "$lan" ] && s_net=ok; [ -n "$lan" ] && [ -z "$ts" ] && s_net=look
+# USERS
+s_usr=ok
+# STORAGE
+rootp=$(df --output=pcent / | tail -1 | tr -dc 0-9); rooth=$(df -h --output=used,size / | tail -1 | awk '{print $1"/"$2}')
+pool=""; if command -v zpool >/dev/null; then pool=$(zpool list -H -o name,health,alloc,size,cap 2>/dev/null | head -1); fi
+if [ -n "$pool" ]; then read -r pn phl pa ps pc <<<"$pool"; pc=${pc%\%}
+  s_sto=ok; [ "$phl" != ONLINE ] && s_sto=alert; [ "$pc" -ge 85 ] && [ $s_sto = ok ] && s_sto=look
+else s_sto=ok; [ "$rootp" -ge 85 ] && s_sto=look; fi
+# SYNC / BACKUP
+syn=$(systemctl is-active "syncthing@$USER" 2>/dev/null); [ "$syn" = active ] || syn=$(systemctl --user is-active syncthing 2>/dev/null)
+bk=""; [ -r "$HOME/.cache/bigshell/backup-last" ] && bk=$(cat "$HOME/.cache/bigshell/backup-last")
+s_syn=off; [ "$syn" = active ] && s_syn=ok
+if [ -n "$bk" ]; then age=$(( ( $(date +%s) - $(date -d "$bk" +%s 2>/dev/null || echo 0) ) / 3600 )); s_syn=ok; [ "$age" -ge 48 ] && s_syn=look; fi
+# SHARES
+smb=$(systemctl is-active smbd 2>/dev/null); s_shr=off; [ "$smb" = active ] && s_shr=ok
+# UPDATES
+upn=0; [ -r /var/lib/update-notifier/updates-available ] && upn=$(grep -oE '^[0-9]+ updates? can be applied' /var/lib/update-notifier/updates-available | grep -oE '^[0-9]+'); upn=${upn:-0}
+reboot=no; [ -f /var/run/reboot-required ] && reboot=yes
+# BALAMB (Shell 2): reads ~/.config/bigshell/balamb if it points at the archive root
+broot=""; [ -r "$HOME/.config/bigshell/balamb" ] && broot=$(cat "$HOME/.config/bigshell/balamb")
+s_reg=off s_hw=off s_gm=off s_es=off s_in=off s_qu=off s_ho=off
+if [ -n "$broot" ] && [ -d "$broot" ]; then
+  for pair in reg:registry hw:Highwind gm:Ganymede es:Esthar in:intake qu:quarantine ho:hold; do
+    k=${pair%%:*}; d=${pair#*:}; [ -d "$broot/$d" ] && eval "s_$k=ok"; done
+  [ -n "$(ls -A "$broot/quarantine" 2>/dev/null)" ] && s_qu=look
+fi
+# PHASE
+phase=""; { [ $reboot = yes ] || [ "$rootp" -ge 85 ]; } && phase=CAUTION
+for s in $s_sys $s_pow $s_net $s_sto $s_syn $s_shr; do [ "$s" = look ] && [ -z "$phase" ] && phase=CAUTION; done
+for s in $s_sys $s_pow $s_net $s_sto $s_syn $s_shr; do [ "$s" = alert ] && phase=ALERT; done
+[ "$nfail" -gt 0 ] && phase=ALERT
+
+# ---------- draw ----------
+host=${HOSTNAME%%.*}; now=$(date '+%a %d %b %H:%M')
+title="STATUS/${host^^}"
+case $phase in CAUTION) pb="${e}30;103m CAUTION $N";; EVASION) pb="${e}30;105m EVASION $N";; ALERT) pb="${e}97;41m ALERT $N";; *) pb="";; esac
+mw=16
+s_svc=ok; [ "$nfail" -gt 0 ] && s_svc=alert
+s_upd=ok; [ "$upn" -gt 0 ] && s_upd=look; [ $reboot = yes ] && s_upd=look
+s_bal=off; [ -n "$broot" ] && [ -d "$broot" ] && s_bal=ok
+echo
+rule "$tl"
+pad=$(( W - 6 - ${#title} - ${#now} )); [ -n "$pb" ] && pad=$(( pad - ${#phase} - 3 ))
+printf '%s  %s %s%s%s%s%*s%s%s%s%s\n' "$C8" "$rl" "$C15" "$U" "$title" "$N" "$pad" '' "${pb:+$pb }" "$C7" "$now" "$N"
+rule "$ml"
+gap
+sect "$s_sys" "SYSTEM" "${C8}cpu$N $(meter "$cpu" "$mw") ${C15}$cpu%$N${sep}${C8}load$N $l1 $l5 $l15"
+more "${C8}mem$N $(meter "$memp" "$mw") ${C15}$memh$N${temp:+${sep}$(col $s_pow)${temp}°C$N}${sep}${C8}up$N $up"
+sect "$s_svc" "SERVICES" "$( [ "$nfail" -eq 0 ] && echo "${C7}all running" || echo "${C9}$nfail failed: $(echo $failed | tr ' ' ',')")"
+sect "$s_net" "NETWORK" "${C7}${lan:-${C9}no lan}$N${sep}${C8}tailnet$N ${ts:-${C13}down$N}${sep}$nssh ssh"
+if [ -n "$pool" ]; then sect "$s_sto" "STORAGE" "${C8}pool$N $pn $(col $s_sto)${phl,,}$N  $(meter "$pc" "$mw") ${C15}$pa/$ps$N"
+  more "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N"
+else sect "$s_sto" "STORAGE" "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N${sep}${C8}pool not created yet$N"; fi
+sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" || echo "${C8}syncthing not set up")${sep}$( [ -n "$bk" ] && echo "${C7}backup ${age}h ago" || echo "${C8}no backup record yet")"
+sect "$s_shr" "SHARES" "$( [ "$smb" = active ] && echo "${C7}samba running" || echo "${C8}samba not set up")"
+sect "$s_upd" "UPDATES" "$( [ "$upn" -gt 0 ] && echo "${C11}$upn pending" || echo "${C7}up to date")$( [ $reboot = yes ] && echo "${sep}${C11}reboot required")"
+gap
+sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")"
+gap
+rule "$bl"
+printf '  %s%s%s ok  %s%s%s check  %s%s%s alert  %s%s%s not set up%s\n' "$C2" "$mk" "$C8" "$C13" "$mk" "$C8" "$C9" "$mk" "$C8" "$C8" "$mk" "$C8" "$N"
+echo
