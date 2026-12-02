@@ -149,8 +149,9 @@ class Probe:
         d_, h_, m_ = int(up // 86400), int(up % 86400 // 3600), int(up % 3600 // 60)
         s.uptime = (f"{d_}d " if d_ else "") + f"{h_}h {m_}m"
         s.kernel = os.uname().release
-        out = sh(["ps", "-eo", "comm,%cpu,%mem", "--sort=-%cpu", "--no-headers"])
-        s.procs = [l.split() for l in out.splitlines()[:5] if len(l.split()) == 3]
+        out = sh(["ps", "-eo", "pid,comm,%cpu,%mem", "--sort=-%cpu", "--no-headers"])
+        me = str(os.getpid())  # leave desk itself out of the list
+        s.procs = [l.split()[1:] for l in out.splitlines() if len(l.split()) == 4 and l.split()[0] != me][:5]
 
         s.failed = [l.split()[0] for l in sh(["systemctl", "list-units", "--state=failed", "--no-legend", "--plain"]).splitlines() if l.strip()]
         states = sh(["systemctl", "is-active", *self.WATCH]).split()
@@ -204,7 +205,9 @@ class Probe:
             for name in ("registry", "Highwind", "Ganymede", "Esthar", "intake", "quarantine", "hold"):
                 p = s.balamb / name
                 s.realms[name] = len(list(p.iterdir())) if p.is_dir() else None
-        s.journal = [l for l in sh(["journalctl", "-p", "warning", "-n", "4", "-o", "short", "--no-pager", "-q"]).splitlines() if l.strip()][-3:]
+        noise = ("callbacks suppressed",)  # rate-limit chatter, not news
+        s.journal = [l for l in sh(["journalctl", "-p", "warning", "-n", "12", "-o", "short", "--no-pager", "-q"]).splitlines()
+                     if l.strip() and not any(n in l for n in noise)][-3:]
         return s
 
 
