@@ -39,11 +39,15 @@ case "${1:-help}" in
     secs=${2:-8}
     [ -f "$THEME/bigshell.plymouth" ] || { echo "Run 'splash on' first."; exit 1; }
     back=$(sudo fgconsole)
-    sudo plymouthd --mode=boot --kernel-command-line="quiet splash"
-    sudo plymouth show-splash
+    log=/tmp/bigshell-splash.log
+    sudo plymouth --ping 2>/dev/null && sudo plymouth quit
+    trap 'sudo plymouth quit 2>/dev/null; sudo chvt "$back"' EXIT
+    sudo plymouthd --debug --debug-file="$log" --mode=boot --tty=/dev/tty1 --kernel-command-line="quiet splash"
+    sleep 0.5
+    if ! sudo plymouth show-splash || ! sudo plymouth --ping; then
+      echo "The splash didn't start. Last lines of $log:"; sudo tail -n 25 "$log"; exit 1
+    fi
     for i in $(seq "$secs"); do sleep 1; done
-    sudo plymouth quit
-    sudo chvt "$back"
     c "preview done" ;;
   off)
     new=$(grub_cmdline | sed -E 's/(^| )splash( |$)/ /g; s/^ +| +$//g')
