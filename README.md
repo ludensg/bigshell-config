@@ -8,6 +8,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `shell/banner.sh` | Login banner on every SSH or console login |
 | `bin/status` | One-screen status board |
 | `bin/desk` + `desk/desk.py` | Terminal desktop with a welcome animation (Python + Textual) |
+| `bin/monitor` | Control the server's own screen from SSH: `monitor`, `monitor desk`, `monitor off`, `monitor stop` |
 | `console/` | Monitor colours, Terminus font, quiet kernel messages |
 | `wezterm/bigshell.lua` | WezTerm colour scheme and `Ctrl+Shift+Alt+B` shortcut |
 

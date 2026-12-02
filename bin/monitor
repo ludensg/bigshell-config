@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# monitor: control what Big Shell's own screen shows, from SSH.
+#   monitor mirror   share one session with the monitor and join it here (default)
+#   monitor desk     show the desk on the monitor (and join it here)
+#   monitor status   show the status board on the monitor
+#   monitor off      blank the monitor        monitor on   wake it
+#   monitor stop     close the shared session and go back to the login screen
+#   monitor info     what the monitor is showing now
+# The shared session is tmux session "node" on console 7. Detach with Ctrl+b then d.
+set -euo pipefail
+S=node VT=7
+c() { printf '\e[92m■\e[0m %s\n' "$*"; }
+
+running() { tmux has-session -t "$S" 2>/dev/null; }
+start() {
+  if ! running; then
+    sudo openvt -c "$VT" -f -- sudo -iu "$USER" tmux new -A -s "$S"
+    for _ in $(seq 20); do running && break; sleep 0.2; done
+    sleep 0.5; tmux send-keys -t "$S" C-u   # drop stray terminal replies such as "6c"
+    c "shared session started on the monitor"
+  fi
+  sudo chvt "$VT"
+}
+run_in() {  # run_in COMMAND: run it in the shared session's shell
+  tmux send-keys -t "$S" q; sleep 0.3; tmux send-keys -t "$S" C-c; tmux send-keys -t "$S" C-u "$1" Enter
+}
+join() { [ -n "${TMUX:-}" ] && { c "already inside tmux; the monitor shows this session"; return; }; exec tmux attach -t "$S"; }
+blank() {  # blank on|off for the active console
+  local tty; tty=/dev/tty$(sudo fgconsole)
+  sudo sh -c "TERM=linux setterm --blank $1 >$tty <$tty"
+}
+
+case "${1:-mirror}" in
+  mirror) start; join ;;
+  desk)   start; run_in "desk"; join ;;
+  status) start; run_in "clear; status"; c "status board is on the monitor" ;;
+  off)    blank force; c "monitor blanked (monitor on to wake it)" ;;
+  on)     blank poke; c "monitor awake" ;;
+  stop)   running && tmux kill-session -t "$S"; sudo chvt 1; c "shared session closed, monitor back on the login screen" ;;
+  info)   v=$(sudo fgconsole); printf 'monitor shows console %s' "$v"
+          [ "$v" = "$VT" ] && running && printf ' (the shared session)'; [ "$v" = 1 ] && printf ' (login screen)'; echo ;;
+  -h|--help|help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "unknown: $1 (try monitor help)"; exit 1 ;;
+esac
