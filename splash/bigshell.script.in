@@ -1,0 +1,129 @@
+# Big Shell boot splash (Plymouth script). Generated from splash/bigshell.script.in by build.py.
+# Timeline: header and rules, strut map draws in, struts light one by one, BIG SHELL,
+# AREA DATA fills with real boot progress. Shutdown plays it backwards.
+
+Window.SetBackgroundTopColor(0.043, 0.055, 0.051);
+Window.SetBackgroundBottomColor(0.043, 0.055, 0.051);
+
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+f = Math.Min(sw / 1920, sh / 1080);
+ox = Window.GetX() + (sw - 1920 * f) / 2;
+oy = Window.GetY() + (sh - 1080 * f) / 2;
+
+fun scaled(name) {
+  local.img = Image(name);
+  return img.Scale(Math.Int(img.GetWidth() * f + 0.5), Math.Int(img.GetHeight() * f + 0.5));
+}
+fun place(img, x, y, z) {
+  local.s = Sprite(img);
+  s.SetPosition(ox + x * f, oy + y * f, z);
+  return s;
+}
+
+down = 0;
+mode = Plymouth.GetMode();
+if (mode == "shutdown" || mode == "reboot") down = 1;
+
+bg = place(scaled("background.png"), 0, 0, -10);
+frame = place(scaled("frame.png"), 0, 0, 0);
+if (down) head = place(scaled("head-down.png"), 130, @HEADY@ - 52, 1);
+else head = place(scaled("head-boot.png"), 130, @HEADY@ - 52, 1);
+map = place(scaled("map.png"), 0, 0, 1);
+lbl1 = place(scaled("lbl-host.png"), @HL1@, 2);
+lbl2 = place(scaled("lbl-balamb.png"), @HL2@, 2);
+title = place(scaled("title.png"), @TX@, @TY@, 2);
+area = place(scaled("lbl-area.png"), @TX@ + 8, @BY@ - 2, 2);
+loaded = place(scaled("lbl-loaded.png"), @BX@ + @SEGS@ * @SEGSTEP@ + 14, @BY@ - 2, 2);
+
+strut_img = scaled("strut.png");
+core_img = scaled("core.png");
+half = 32;
+@NODES@
+for (i = 0; i < @N@; i++) {
+  if (nk[i]) lit[i] = place(core_img, nx[i] - half, ny[i] - half, 3);
+  else lit[i] = place(strut_img, nx[i] - half, ny[i] - half, 3);
+}
+
+seg_off = scaled("seg-off.png");
+seg_on = scaled("seg-on.png");
+for (i = 0; i < @SEGS@; i++) {
+  seg[i] = place(seg_off, @BX@ + i * @SEGSTEP@, @BY@, 2);
+  segon[i] = place(seg_on, @BX@ + i * @SEGSTEP@, @BY@, 3);
+}
+
+fun ramp(t, start, len) {
+  return Math.Clamp((t - start) / len, 0, 1);
+}
+
+tick = 0;
+progress = 0;
+
+fun refresh() {
+  global.tick = tick + 1;
+  local.t = tick / 50;
+  local.ts = t;                 # strut clock
+  if (down) { t = 4; ts = Math.Max(4 - tick / 50, 1); }   # shutting down: struts go dark in reverse
+  local.a = ramp(t, 0, 0.4);
+  frame.SetOpacity(a);
+  head.SetOpacity(a);
+  bg.SetOpacity(ramp(t, 0, 0.8));
+  map.SetOpacity(ramp(t, 0.3, 0.9));
+  lbl1.SetOpacity(ramp(t, 0.9, 0.5));
+  lbl2.SetOpacity(ramp(t, 1.7, 0.5));
+  for (local.i = 0; i < @N@; i++) {
+    local.o = ramp(ts, 1.0 + i * 0.11, 0.15);
+    if (nk[i] && ts > 3.2) o = 0.75 + 0.25 * Math.Cos(tick / 22 + i);   # cores breathe
+    lit[i].SetOpacity(o);
+  }
+  title.SetOpacity(ramp(t, 2.6, 0.6));
+  area.SetOpacity(ramp(t, 0.5, 0.4));
+  local.fill = Math.Max(Math.Min((t - 0.5) / 3.5, 0.9), progress);
+  if (down) fill = 1 - ramp(tick / 50, 0, 3);
+  for (local.i = 0; i < @SEGS@; i++) {
+    seg[i].SetOpacity(ramp(t, 0.5, 0.4));
+    if (i < Math.Int(fill * @SEGS@ + 0.5)) segon[i].SetOpacity(ramp(t, 0.5, 0.4));
+    else segon[i].SetOpacity(0);
+  }
+  if (fill >= 0.999 && !down) loaded.SetOpacity(1);
+  else loaded.SetOpacity(0);
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun boot_progress(duration, p) {
+  global.progress = p;
+}
+Plymouth.SetBootProgressFunction(boot_progress);
+
+# ---- messages and prompts (e.g. a disk check or a passphrase), bottom left above the rule
+msg_sprite = Sprite();
+fun show_message(text) {
+  global.msg_sprite.SetImage(Image.Text(text, 0.66, 0.72, 0.68, 1, "DejaVu Sans Mono 14"));
+  global.msg_sprite.SetPosition(ox + 130 * f, oy + (@FOOTY@ - 44) * f, 5);
+}
+Plymouth.SetMessageFunction(show_message);
+
+prompt_sprite = Sprite();
+bullets_sprite = Sprite();
+fun show_password(prompt, bullets) {
+  local.b = "";
+  for (local.i = 0; i < bullets; i++) b = b + "■";
+  global.prompt_sprite.SetImage(Image.Text(prompt, 0.91, 0.93, 0.91, 1, "DejaVu Sans Mono 16"));
+  global.prompt_sprite.SetPosition(ox + @TX@ * f + 8 * f, oy + (@BY@ + 80) * f, 5);
+  global.bullets_sprite.SetImage(Image.Text(b + "▸", 0.5, 0.9, 0.9, 1, "DejaVu Sans Mono 16"));
+  global.bullets_sprite.SetPosition(ox + @TX@ * f + 8 * f, oy + (@BY@ + 116) * f, 5);
+  global.prompt_sprite.SetOpacity(1);
+  global.bullets_sprite.SetOpacity(1);
+}
+Plymouth.SetDisplayPasswordFunction(show_password);
+
+fun show_question(prompt, entry) {
+  show_password(prompt + "  " + entry, 0);
+}
+Plymouth.SetDisplayQuestionFunction(show_question);
+
+fun show_normal() {
+  global.prompt_sprite.SetOpacity(0);
+  global.bullets_sprite.SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(show_normal);

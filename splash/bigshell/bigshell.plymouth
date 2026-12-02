@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Big Shell
+Description=Big Shell node boot splash: strut map, struts lighting up, AREA DATA.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/bigshell
+ScriptFile=/usr/share/plymouth/themes/bigshell/bigshell.script

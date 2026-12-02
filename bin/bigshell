@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# bigshell: the dictionary of Big Shell commands.
+#   bigshell           list every command
+#   bigshell NAME      details for one (same as NAME help)
+#   bigshell update    pull the latest theme from GitHub and reinstall it
+e=$'\e[' N="${e}0m" C8="${e}90m" C7="${e}37m" C15="${e}97m" C10="${e}92m" C14="${e}96m" U="${e}4m"
+h="─" rl="│" mk="■" tl="┬" ml="┼" bl="┴"
+[ "$TERM" = linux ] && { h="-"; rl="|"; mk="#"; tl="+"; ml="+"; bl="+"; }
+W=$(tput cols 2>/dev/null || echo 80); [ "$W" -gt 78 ] && W=78; [ "$W" -lt 56 ] && W=56
+rule() { local s; printf -v s '%*s' "$((W-3))" ''; printf '%s%s%s%s%s\n' "$C8" "$h$h" "$1" "${s// /$h}" "$N"; }
+cmd()  { printf '  %s%s%s %s%-18s%s %s%s%s\n' "$C10" "$mk" "$N" "$C15" "$1" "$N" "$C7" "$2" "$N"; }
+sub()  { printf '  %s%s%s %s%-18s%s %s%s%s\n' "$C8" "$rl" "$N" "$C14" "$1" "$N" "$C8" "$2" "$N"; }
+head_() { printf '  %s%s%s %s%s%s\n' "$C8" "$rl" "$N" "$C8" "$1" "$N"; }
+gap()  { printf '  %s%s%s\n' "$C8" "$rl" "$N"; }
+
+BIN="$(dirname "$(readlink -f "$0")")"
+if [ -n "${1:-}" ]; then
+  case $1 in
+    update) repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+            git -C "$repo" pull --ff-only && "$repo/install.sh" || exit
+            [ -f /usr/share/plymouth/themes/bigshell/bigshell.plymouth ] && ! diff -rq "$repo/splash/bigshell" /usr/share/plymouth/themes/bigshell >/dev/null \
+              && "$repo/bin/splash" update ;;
+    help|-h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
+    status|desk) sed -n '2,12p' "$BIN/$1" | grep '^#' | sed 's/^# \{0,1\}//' ;;
+    monitor|splash|phase|bigshell) "$BIN/$1" help ;;
+    *) echo "no Big Shell command called $1 (try: bigshell)"; exit 1 ;;
+  esac
+  exit
+fi
+
+echo
+rule "$tl"
+printf '%s  %s %s%sBIG SHELL/COMMANDS%s\n' "$C8" "$rl" "$C15" "$U" "$N"
+rule "$ml"
+gap
+head_ "LOOK"
+cmd status        "one-screen status board"
+cmd desk          "terminal desktop with the strut map"
+sub "  ▲▼ or j k"   "move    T  shell    R  refresh    Q  quit"
+sub "  desk --no-intro" "skip the welcome animation"
+gap
+head_ "MONITOR (the server's own screen, from SSH)"
+cmd monitor       "share one session with the monitor and join it"
+sub "  monitor desk"   "show desk on the monitor"
+sub "  monitor status" "show the status board on the monitor"
+sub "  monitor off"    "blank the monitor (monitor on wakes it)"
+sub "  monitor stop"   "close the shared session"
+sub "  monitor info"   "what the monitor shows now"
+sub "  Ctrl+b then d"  "leave the shared session running"
+gap
+head_ "BOOT SPLASH"
+cmd splash        "the animation at boot and shutdown"
+sub "  splash on"      "turn it on (sudo, rebuilds the boot image)"
+sub "  splash preview" "play it on the monitor now"
+sub "  splash update"  "copy the newest version after a pull"
+sub "  splash off"     "plain text boot again"
+gap
+head_ "PHASE (the coloured box in the prompt)"
+cmd phase         "show it; phase caution / evasion / alert / clear"
+gap
+head_ "UPDATING THE THEME"
+cmd "bigshell update" "pull the latest from GitHub and reinstall"
+cmd "bigshell NAME"   "details for one command"
+gap
+rule "$bl"
+printf '  %sfiles live in %s%s\n\n' "$C8" "$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)" "$N"

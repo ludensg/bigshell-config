@@ -18,7 +18,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-say "prompt, banner, status, desk and monitor linked from $REPO"
+for c in splash phase bigshell; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell) linked from $REPO"
 
 grep -q 'bigshell/prompt.sh' "$HOME/.bashrc" || echo '[ -f ~/.config/bigshell/prompt.sh ] && . ~/.config/bigshell/prompt.sh' >> "$HOME/.bashrc"
 grep -q 'bigshell/banner.sh' "$HOME/.bashrc" || echo 'shopt -q login_shell && [ -z "$TMUX" ] && [ -f ~/.config/bigshell/banner.sh ] && ( . ~/.config/bigshell/banner.sh )' >> "$HOME/.bashrc"

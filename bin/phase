@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# phase: show or set the phase box in the prompt and banner.
+#   phase             show the current phase
+#   phase caution     set it by hand (also: evasion, alert)
+#   phase clear       remove the manual setting
+# Some phases are automatic: a pending reboot or a nearly full disk gives CAUTION,
+# a failed service gives ALERT. Those clear themselves once fixed.
+f="$HOME/.cache/bigshell/phase"
+case "${1:-}" in
+  caution|evasion|alert|CAUTION|EVASION|ALERT) mkdir -p "${f%/*}"; echo "${1^^}" > "$f"; echo "phase set to ${1^^}" ;;
+  clear|normal) rm -f "$f"; echo "manual phase cleared" ;;
+  "") m=$(cat "$f" 2>/dev/null)
+      p=$(bash -ic 'declare -F __bs_phase >/dev/null && __bs_phase' 2>/dev/null </dev/null | tail -1)
+      echo "phase: ${p:-normal}${m:+ (set by hand: $m)}" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

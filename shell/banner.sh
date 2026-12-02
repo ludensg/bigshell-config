@@ -65,6 +65,6 @@ row "NETWORK" "$C7$neta"
 row "STORAGE" "$C7$stor"
 [ -n "$upd" ] && row "UPDATES" "$upd"
 rule "$bl"
-hint=""; command -v status >/dev/null && hint="status = full board"; command -v node-desk >/dev/null && hint="${hint:+$hint   · }node = desktop"
+hint=""; command -v bigshell >/dev/null && hint="status = full board   · desk = desktop   · bigshell = all commands"
 [ -n "$hint" ] && printf '     %s%s%s\n' "$C8" "$hint" "$N"
 echo
