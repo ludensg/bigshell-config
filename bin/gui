@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# gui: the graphical desktop on the monitor. Off until you start it; never at boot.
+#   gui          start it (the monitor switches to it)
+#   gui stop     close it (back to the login screen)
+#   gui status   is it running
+# On the desktop: right-click for the menu, Super+Enter terminal, Super+D desk,
+# Super+S status board, Super+Q close a window.
+set -euo pipefail
+case "${1:-start}" in
+  start) sudo systemctl start bigshell-gui && echo "desktop is up on the monitor (gui stop closes it)" ;;
+  stop)  sudo systemctl stop bigshell-gui && echo "desktop closed" ;;
+  status) systemctl is-active bigshell-gui >/dev/null && echo "desktop running" || echo "desktop not running" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

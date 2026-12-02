@@ -1,0 +1,66 @@
+# Big Shell openbox theme: flat charcoal, thin sage rules, underlined titles.
+border.width: 1
+padding.width: 8
+padding.height: 5
+window.handle.width: 0
+window.client.padding.width: 0
+window.client.padding.height: 0
+border.color: #4a5650
+window.active.border.color: #8fb39a
+window.inactive.border.color: #2a332f
+window.active.title.bg: flat solid
+window.active.title.bg.color: #0b0e0d
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #0b0e0d
+window.active.label.bg: parentrelative
+window.inactive.label.bg: parentrelative
+window.active.label.text.color: #e8eee9
+window.inactive.label.text.color: #4a5650
+window.label.text.justify: left
+window.active.button.*.bg: parentrelative
+window.inactive.button.*.bg: parentrelative
+window.active.button.unpressed.image.color: #8fb39a
+window.active.button.hover.image.color: #e8eee9
+window.active.button.pressed.image.color: #d8342c
+window.inactive.button.unpressed.image.color: #4a5650
+window.active.button.disabled.image.color: #2a332f
+window.inactive.button.disabled.image.color: #2a332f
+window.active.button.toggled.image.color: #7fe6e6
+window.inactive.button.toggled.image.color: #4a5650
+window.active.handle.bg: flat solid
+window.active.handle.bg.color: #0b0e0d
+window.inactive.handle.bg: flat solid
+window.inactive.handle.bg.color: #0b0e0d
+window.active.grip.bg: flat solid
+window.active.grip.bg.color: #0b0e0d
+window.inactive.grip.bg: flat solid
+window.inactive.grip.bg.color: #0b0e0d
+menu.border.width: 1
+menu.border.color: #4a5650
+menu.overlap.x: 0
+menu.title.bg: flat solid
+menu.title.bg.color: #0b0e0d
+menu.title.text.color: #e8eee9
+menu.title.text.justify: left
+menu.items.bg: flat solid
+menu.items.bg.color: #0b0e0d
+menu.items.text.color: #a9b8ae
+menu.items.disabled.text.color: #4a5650
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #16201d
+menu.items.active.text.color: #e8eee9
+menu.separator.color: #2a332f
+menu.separator.width: 1
+menu.separator.padding.width: 6
+menu.separator.padding.height: 3
+osd.border.width: 1
+osd.border.color: #4a5650
+osd.bg: flat solid
+osd.bg.color: #0b0e0d
+osd.label.bg: flat solid
+osd.label.bg.color: #0b0e0d
+osd.label.text.color: #a9b8ae
+osd.hilight.bg: flat solid
+osd.hilight.bg.color: #8fb39a
+osd.unhilight.bg: flat solid
+osd.unhilight.bg.color: #2a332f

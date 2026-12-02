@@ -18,8 +18,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-for c in splash phase bigshell; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
-say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell) linked from $REPO"
+for c in splash phase bigshell gui; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui) linked from $REPO"
 
 grep -q 'bigshell/prompt.sh' "$HOME/.bashrc" || echo '[ -f ~/.config/bigshell/prompt.sh ] && . ~/.config/bigshell/prompt.sh' >> "$HOME/.bashrc"
 grep -q 'bigshell/banner.sh' "$HOME/.bashrc" || echo 'shopt -q login_shell && [ -z "$TMUX" ] && [ -f ~/.config/bigshell/banner.sh ] && ( . ~/.config/bigshell/banner.sh )' >> "$HOME/.bashrc"
@@ -37,6 +37,23 @@ if [ ! -x "$VENV/bin/python" ]; then
 fi
 "$VENV/bin/pip" install -q --upgrade textual
 say "desk environment ready"
+
+# graphical desktop config (cheap, so always linked; packages come with --gui)
+mkdir -p "$HOME/.config/bigshell" "$HOME/.local/share/themes" "$HOME/.local/share/fonts"
+sed "s|@GUI@|$REPO/gui|g" "$REPO/gui/openbox/rc.xml.in" > "$HOME/.config/bigshell/openbox-rc.xml"
+link "$REPO/gui/alacritty.toml"     "$HOME/.config/alacritty/alacritty.toml"
+link "$REPO/gui/openbox/BigShell"   "$HOME/.local/share/themes/BigShell"
+link "$REPO/gui/fonts"              "$HOME/.local/share/fonts/bigshell"
+command -v fc-cache >/dev/null && fc-cache -f "$HOME/.local/share/fonts" >/dev/null 2>&1 || true
+
+if [ "${1:-}" = "--gui" ]; then
+  sudo apt install -y --no-install-recommends xserver-xorg-core xserver-xorg-input-libinput xinit \
+    x11-xserver-utils openbox tint2 alacritty libxkbcommon-x11-0 feh htop fontconfig
+  fc-cache -f "$HOME/.local/share/fonts" >/dev/null
+  sed "s|@USER@|$USER|; s|@GUI@|$REPO/gui|" "$REPO/gui/bigshell-gui.service.in" | sudo tee /etc/systemd/system/bigshell-gui.service >/dev/null
+  sudo systemctl daemon-reload
+  say "graphical desktop installed (not started; run: gui)"
+fi
 
 if [ "${1:-}" = "--console" ]; then
   command -v setvtrgb >/dev/null || sudo apt install -y kbd

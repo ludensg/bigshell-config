@@ -1,0 +1,46 @@
+# Big Shell terminal for the monitor's graphical desktop.
+[window]
+padding = { x = 14, y = 10 }
+decorations = "Full"
+opacity = 0.94
+title = "NODE"
+
+[font]
+normal = { family = "Share Tech Mono" }
+size = 13.0
+builtin_box_drawing = true
+
+[cursor]
+style = { shape = "Block", blinking = "Off" }
+
+[colors.primary]
+background = "#0b0e0d"
+foreground = "#a9b8ae"
+
+[colors.cursor]
+text = "#0b0e0d"
+cursor = "#8fb39a"
+
+[colors.selection]
+text = "#0b0e0d"
+background = "#8fb39a"
+
+[colors.normal]
+black = "#0b0e0d"
+red = "#d8342c"
+green = "#8fb39a"
+yellow = "#c9a45c"
+blue = "#3d7fa8"
+magenta = "#b0705a"
+cyan = "#3fb8b8"
+white = "#a9b8ae"
+
+[colors.bright]
+black = "#4a5650"
+red = "#ff4a3d"
+green = "#c3dccb"
+yellow = "#e3d35a"
+blue = "#6fb6dc"
+magenta = "#e8743b"
+cyan = "#7fe6e6"
+white = "#e8eee9"

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Big Shell right-click menu -->
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+<menu id="root-menu" label="BIGSHELL/RAIDEN">
+  <item label="Terminal        Super+Enter"><action name="Execute"><command>alacritty</command></action></item>
+  <item label="Desk            Super+D"><action name="Execute"><command>alacritty -T DESK -e desk</command></action></item>
+  <item label="Status board    Super+S"><action name="Execute"><command>alacritty -T STATUS --hold -e status</command></action></item>
+  <item label="Processes"><action name="Execute"><command>alacritty -T PROCESSES -e htop</command></action></item>
+  <item label="Commands"><action name="Execute"><command>alacritty -T COMMANDS --hold -e bigshell</command></action></item>
+  <separator />
+  <item label="Close the desktop"><action name="Exit"><prompt>no</prompt></action></item>
+</menu>
+</openbox_menu>

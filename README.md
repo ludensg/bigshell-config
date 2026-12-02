@@ -12,6 +12,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/splash` + `splash/` | Boot and shutdown animation (Plymouth). `splash/build.py` regenerates the images |
 | `bin/phase` | Show or set the phase box (CAUTION / EVASION / ALERT) |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
+| `bin/gui` + `gui/` | Graphical desktop for the monitor (Openbox, tint2 bar, Alacritty). Install with `./install.sh --gui`, start with `gui` |
 | `console/` | Monitor colours, Terminus font, quiet kernel messages |
 | `wezterm/bigshell.lua` | WezTerm colour scheme and `Ctrl+Shift+Alt+B` shortcut |
 
@@ -21,6 +22,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 git clone https://github.com/ludensg/bigshell-config.git ~/bigshell-config   # first time
 cd ~/bigshell-config && git pull && ./install.sh                         # every update
 ./install.sh --console                                                   # monitor parts (sudo)
+./install.sh --gui                                                       # graphical desktop packages (sudo)
 ```
 
 Files are symlinked from the repo, so after a `git pull` the new version is live.

@@ -1,0 +1,22 @@
+[Unit]
+Description=Big Shell graphical desktop on the monitor (started by the gui command, never at boot)
+After=systemd-user-sessions.service
+Conflicts=getty@tty8.service
+
+[Service]
+User=@USER@
+PAMName=login
+TTYPath=/dev/tty8
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty8
+UtmpMode=user
+WorkingDirectory=~
+ExecStartPre=+/usr/bin/chvt 8
+ExecStart=/usr/bin/xinit @GUI@/session -- :1 vt8 -keeptty -nolisten tcp
+ExecStopPost=+/usr/bin/chvt 1
+Restart=no

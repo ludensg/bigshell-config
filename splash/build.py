@@ -53,7 +53,7 @@ def text_img(txt, font, colour, underline=False, pad=4):
 
 
 # ------------------------------------------------------------ background
-def background():
+def background(mols=((1650, 180, 6), (1780, 860, 7), (180, 930, 5), (1450, 980, 4)), name="background.png"):
     big = Image.new("RGBA", (W * 2, H * 2), rgba(INK))
     d = ImageDraw.Draw(big)
     # faint hex lattice (pointy-top cells)
@@ -69,7 +69,7 @@ def background():
     rnd = random.Random(7)
     glow = Image.new("RGBA", big.size, (0, 0, 0, 0))
     g = ImageDraw.Draw(glow)
-    for (mx, my, n) in [(1650, 180, 6), (1780, 860, 7), (180, 930, 5), (1450, 980, 4)]:
+    for (mx, my, n) in mols:
         atoms = [(mx * 2, my * 2)]
         for _ in range(n - 1):
             px, py = rnd.choice(atoms)
@@ -90,7 +90,7 @@ def background():
     vign = vign.filter(ImageFilter.GaussianBlur(220))
     shade = Image.new("RGBA", big.size, rgba(INK))
     big = Image.composite(shade, big, vign)
-    save(big.resize((W, H), Image.LANCZOS).convert("RGB"), "background.png")
+    save(big.resize((W, H), Image.LANCZOS).convert("RGB"), name)
 
 
 # ------------------------------------------------------------ frame (rules + header)
@@ -204,5 +204,28 @@ def script():
     (OUT / "bigshell.script").write_text(out)
 
 
-background(); frame(); strut_map(); title_bar(); script()
+def wallpaper():
+    """Desktop wallpaper for the monitor's graphical desktop: the map lit, the name bottom right."""
+    background(((1650, 200, 6), (980, 930, 6), (1180, 140, 4), (1820, 620, 4)), "_wall.png")
+    wp = Image.open(OUT / "_wall.png").convert("RGBA")
+    (OUT / "_wall.png").unlink()
+    m = Image.open(OUT / "map.png")
+    wp.alpha_composite(m, (-200, 40))                    # map nudged toward the left edge
+    for img, pts in ((Image.open(OUT / "core.png"), [C1, C2]),
+                     (Image.open(OUT / "strut.png"), hexpts(C1) + hexpts(C2))):
+        for x, y in pts:
+            wp.alpha_composite(img, (round(x) - 32 - 200, round(y) - 32 + 40))
+    for name, c in (("lbl-host.png", C1), ("lbl-balamb.png", C2)):
+        wp.alpha_composite(Image.open(OUT / name), (c[0] - R - 150 - 200, c[1] - 14 + 40))
+    t = text_img("BIG SHELL", disp(84), "#a9b8ae", pad=8)
+    wp.alpha_composite(t, (W - t.width - 90, H - t.height - 70))
+    sub = text_img("NODE/BIGSHELL", mono(24), DIM)
+    wp.alpha_composite(sub, (W - sub.width - 98, H - 62))
+    d = ImageDraw.Draw(wp)
+    d.line([(W * 0.55, H - 58), (W - 40, H - 58)], fill=rgba(DIM), width=2)
+    out = Path(__file__).resolve().parent.parent / "gui" / "wallpaper.png"
+    wp.convert("RGB").save(out, optimize=True)
+
+
+background(); frame(); strut_map(); title_bar(); script(); wallpaper()
 print("built", OUT)

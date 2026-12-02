@@ -22,7 +22,7 @@ if [ -n "${1:-}" ]; then
               && "$repo/bin/splash" update ;;
     help|-h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
     status|desk) sed -n '2,12p' "$BIN/$1" | grep '^#' | sed 's/^# \{0,1\}//' ;;
-    monitor|splash|phase|bigshell) "$BIN/$1" help ;;
+    monitor|splash|phase|bigshell|gui) "$BIN/$1" help ;;
     *) echo "no Big Shell command called $1 (try: bigshell)"; exit 1 ;;
   esac
   exit
@@ -47,6 +47,12 @@ sub "  monitor off"    "blank the monitor (monitor on wakes it)"
 sub "  monitor stop"   "close the shared session"
 sub "  monitor info"   "what the monitor shows now"
 sub "  Ctrl+b then d"  "leave the shared session running"
+gap
+head_ "GRAPHICAL DESKTOP (on the monitor)"
+cmd gui           "start it; gui stop closes it"
+sub "  right-click"    "menu: terminal, desk, status, processes"
+sub "  Super+Enter"    "terminal (Super+D desk, Super+S status)"
+sub "  Super+Q"        "close a window"
 gap
 head_ "BOOT SPLASH"
 cmd splash        "the animation at boot and shutdown"

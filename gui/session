@@ -1,0 +1,10 @@
+#!/bin/sh
+# X session for the Big Shell graphical desktop (started by xinit from `gui`).
+GUI="$(dirname "$(readlink -f "$0")")"
+export PATH="$HOME/.local/bin:$PATH"
+xsetroot -cursor_name left_ptr -solid '#0b0e0d'
+feh --no-fehbg --bg-fill "$GUI/wallpaper.png"
+xset s off -dpms                      # the gui command decides when the screen sleeps
+tint2 -c "$GUI/tint2rc" &
+( sleep 0.6; alacritty -T DESK -e desk ) &
+exec openbox --config-file "$HOME/.config/bigshell/openbox-rc.xml"

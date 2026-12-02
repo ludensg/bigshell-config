@@ -1,0 +1,78 @@
+# Big Shell top bar (tint2): node name, open windows, live readout, clock.
+# Backgrounds: 1 = bar, 2 = active window, 3 = idle window
+rounded = 0
+border_width = 0
+border_sides = B
+background_color = #0b0e0d 92
+border_color = #4a5650 100
+
+rounded = 0
+border_width = 1
+border_sides = B
+background_color = #16201d 100
+border_color = #8fb39a 100
+
+rounded = 0
+border_width = 0
+background_color = #0b0e0d 0
+border_color = #0b0e0d 0
+
+panel_items = ETEC
+panel_size = 100% 30
+panel_margin = 0 0
+panel_padding = 12 0 14
+panel_background_id = 1
+panel_position = top center horizontal
+panel_layer = top
+panel_dock = 0
+wm_menu = 1
+strut_policy = follow_size
+font_shadow = 0
+mouse_effects = 0
+
+# node name
+execp = new
+execp_command = printf '┃ BIGSHELL/%s' "$(id -un | tr a-z A-Z)"
+execp_interval = 0
+execp_has_icon = 0
+execp_continuous = 0
+execp_font = Share Tech Mono 11
+execp_font_color = #e8eee9 100
+execp_padding = 0 0
+execp_centered = 0
+execp_background_id = 0
+
+taskbar_mode = single_desktop
+taskbar_padding = 18 0 6
+taskbar_background_id = 0
+taskbar_name = 0
+task_text = 1
+task_icon = 0
+task_centered = 0
+task_maximum_size = 220 30
+task_padding = 10 4 0
+task_font = Share Tech Mono 10
+task_font_color = #4a5650 100
+task_active_font_color = #e8eee9 100
+task_background_id = 3
+task_active_background_id = 2
+task_tooltip = 0
+mouse_left = toggle_iconify
+mouse_middle = close
+
+# live readout
+execp = new
+execp_command = while :; do read -r l _ < /proc/loadavg; m=$(free -m | awk '/^Mem:/{printf "%.1fG", $3/1024}'); t=$(( $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0) / 1000 )); printf 'load %s  ·  mem %s  ·  %s°C\n' "$l" "$m" "$t"; sleep 3; done
+execp_interval = 0
+execp_continuous = 1
+execp_has_icon = 0
+execp_font = Share Tech Mono 10
+execp_font_color = #a9b8ae 100
+execp_padding = 14 0
+execp_background_id = 0
+
+time1_format = %H:%M:%S
+time1_font = Share Tech Mono 11
+clock_font_color = #e8eee9 100
+clock_padding = 6 0
+clock_background_id = 0
