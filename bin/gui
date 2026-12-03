@@ -19,7 +19,7 @@ case "${1:-start}" in
     systemctl is-active -q bigshell-gui || { sudo systemctl start bigshell-gui; sleep 3; }
     mkdir -p "$HOME/.cache/bigshell"
     pgrep -u "$USER" -x x11vnc >/dev/null || x11vnc -display :1 -auth guess -localhost -rfbport 5901 \
-      -forever -shared -nopw -quiet -bg -o "$HOME/.cache/bigshell/x11vnc.log" >/dev/null
+      -forever -shared -nopw -quiet -bg -o "$HOME/.cache/bigshell/x11vnc.log" >/dev/null 2>&1 || true
     sleep 1
     pgrep -u "$USER" -x x11vnc >/dev/null || { echo "remote view failed to start:"; tail -n 15 "$HOME/.cache/bigshell/x11vnc.log"; exit 1; }
     cat <<'TXT'
