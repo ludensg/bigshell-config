@@ -59,9 +59,12 @@ broot=""; [ -r "$HOME/.config/bigshell/balamb" ] && broot=$(cat "$HOME/.config/b
 s_reg=off s_hw=off s_gm=off s_es=off s_in=off s_qu=off s_ho=off
 if [ -n "$broot" ] && [ -d "$broot" ]; then
   for pair in reg:registry hw:Highwind gm:Ganymede es:Esthar in:intake qu:quarantine ho:hold; do
-    k=${pair%%:*}; d=${pair#*:}; [ -d "$broot/$d" ] && eval "s_$k=ok"; done
+    k=${pair%%:*}; d=${pair#*:}; { [ -d "$broot/$d" ] || [ -d "$broot/${d,,}" ]; } && eval "s_$k=ok"; done
   [ -n "$(ls -A "$broot/quarantine" 2>/dev/null)" ] && s_qu=look
 fi
+# Esthar (encrypted dataset): locked after every reboot
+eslock=no; command -v zfs >/dev/null && [ -n "$pool" ] && \
+  [ "$(zfs get -H -o value keystatus "${BS_ESTHAR:-$pn/esthar}" 2>/dev/null)" = unavailable ] && { eslock=yes; s_es=off; }
 # PHASE
 phase=""; { [ $reboot = yes ] || [ "$rootp" -ge 85 ]; } && phase=CAUTION
 for s in $s_sys $s_pow $s_net $s_sto $s_syn $s_shr; do [ "$s" = look ] && [ -z "$phase" ] && phase=CAUTION; done
@@ -93,7 +96,7 @@ sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" ||
 sect "$s_shr" "SHARES" "$( [ "$smb" = active ] && echo "${C7}samba running" || echo "${C8}samba not set up")"
 sect "$s_upd" "UPDATES" "$( [ "$upn" -gt 0 ] && echo "${C11}$upn pending" || echo "${C7}up to date")$( [ $reboot = yes ] && echo "${sep}${C11}reboot required")"
 gap
-sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")"
+sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")$( [ $eslock = yes ] && echo "${sep}${C11}esthar locked${N} ${C8}(esthar unlock)${N}")"
 gap
 rule "$bl"
 printf '  %s%s%s ok  %s%s%s check  %s%s%s alert  %s%s%s not set up%s\n' "$C2" "$mk" "$C8" "$C13" "$mk" "$C8" "$C9" "$mk" "$C8" "$C8" "$mk" "$C8" "$N"

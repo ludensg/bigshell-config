@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# esthar: the encrypted realm. It stays locked after every reboot until you unlock it.
+#   esthar           is it locked or open?
+#   esthar unlock    type the passphrase and open it (sudo)
+#   esthar lock      close it again (sudo); nothing may be using it
+# Set BS_ESTHAR=pool/dataset to point it somewhere else (default balamb/esthar).
+DS=${BS_ESTHAR:-balamb/esthar}
+e=$'\e[' N="${e}0m" C8="${e}90m" C9="${e}91m" C10="${e}92m" C11="${e}93m" C15="${e}97m"
+mk="■"; [ "$TERM" = linux ] && mk="#"
+say()  { printf '%s%s%s %s\n' "$C10" "$mk" "$N" "$*"; }
+warn() { printf '%s%s%s %s\n' "$C11" "$mk" "$N" "$*"; }
+die()  { printf '%s%s%s %s\n' "$C9" "$mk" "$N" "$*" >&2; exit 1; }
+
+command -v zfs >/dev/null || die "zfs is not installed"
+zfs list -H -o name "$DS" >/dev/null 2>&1 || die "no dataset called $DS (is the pool imported? try: zpool status)"
+key()   { zfs get -H -o value keystatus "$DS" 2>/dev/null; }
+mnt()   { zfs get -H -o value mounted "$DS" 2>/dev/null; }
+where() { zfs get -H -o value mountpoint "$DS" 2>/dev/null; }
+
+case "${1:-}" in
+  "")
+    if [ "$(key)" = available ] && [ "$(mnt)" = yes ]; then
+      say "Esthar is ${C15}open${N} at $(where)   (esthar lock closes it)"
+    elif [ "$(key)" = available ]; then
+      warn "Esthar is unlocked but not mounted   (esthar unlock mounts it)"
+    else
+      warn "Esthar is ${C15}locked${N}   (esthar unlock opens it)"
+    fi ;;
+  unlock|open)
+    if [ "$(key)" != available ]; then
+      sudo zfs load-key "$DS" || die "wrong passphrase, or cancelled. Esthar stays locked."
+    fi
+    [ "$(mnt)" = yes ] || sudo zfs mount "$DS" || die "the key loaded but mounting failed"
+    say "Esthar is open at $(where)" ;;
+  lock|close)
+    if [ "$(mnt)" = yes ]; then
+      sudo zfs unmount "$DS" 2>/dev/null || {
+        warn "something is still using $(where). Close it first. Using it now:"
+        command -v fuser >/dev/null && sudo fuser -vm "$(where)" 2>&1 | tail -n +2
+        exit 1; }
+    fi
+    [ "$(key)" = available ] && sudo zfs unload-key "$DS"
+    say "Esthar is locked" ;;
+  help|-h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown option $1 (try: esthar help)" ;;
+esac

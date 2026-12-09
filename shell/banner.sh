@@ -29,6 +29,8 @@ if command -v zpool >/dev/null && [ -n "$(zpool list -H -o name 2>/dev/null)" ];
   read -r pn ph pa ps <<<"$(zpool list -H -o name,health,alloc,size | head -1)"
   [ "$ph" = ONLINE ] && hc=$C10 || hc=$C9
   stor="$pn ${hc}${ph,,}${N}  ${C8}·${N} $pa/$ps"
+  ek=$(zfs get -H -o value keystatus "${BS_ESTHAR:-$pn/esthar}" 2>/dev/null)
+  [ "$ek" = unavailable ] && stor="$stor  ${C8}·${N} ${C11}esthar locked${N} ${C8}(esthar unlock)${N}"
 else
   stor="${C8}no pool yet${N}  ${C8}·${N} system disk $(df -h --output=pcent,size / | tail -1 | awk '{print $1" of "$2}')"
 fi
@@ -65,6 +67,6 @@ row "NETWORK" "$C7$neta"
 row "STORAGE" "$C7$stor"
 [ -n "$upd" ] && row "UPDATES" "$upd"
 rule "$bl"
-hint=""; command -v bigshell >/dev/null && hint="status = full board   · desk = desktop   · bigshell = all commands"
+hint=""; command -v bigshell >/dev/null && hint="status = full board  · desk = desktop  · manual = how-to  · bigshell = all"
 [ -n "$hint" ] && printf '     %s%s%s\n' "$C8" "$hint" "$N"
 echo

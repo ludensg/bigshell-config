@@ -11,6 +11,8 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/monitor` | Control the server's own screen from SSH: `monitor`, `monitor desk`, `monitor off`, `monitor stop` |
 | `bin/splash` + `splash/` | Boot and shutdown animation (Plymouth). `splash/build.py` regenerates the images |
 | `bin/phase` | Show or set the phase box (CAUTION / EVASION / ALERT) |
+| `bin/esthar` | Lock and unlock the encrypted Esthar realm (`esthar`, `esthar unlock`, `esthar lock`) |
+| `bin/manual` + `docs/manual.md` | The server manual: `manual`, or `manual WORD` to jump to a topic |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
 | `bin/gui` + `gui/` | Graphical desktop for the monitor (Openbox, tint2 bar, Alacritty). Install with `./install.sh --gui`, start with `gui` |
 | `console/` | Monitor colours, Terminus font, quiet kernel messages |

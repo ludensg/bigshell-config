@@ -204,7 +204,12 @@ class Probe:
             s.balamb = Path(root)
             for name in ("registry", "Highwind", "Ganymede", "Esthar", "intake", "quarantine", "hold"):
                 p = s.balamb / name
+                if not p.is_dir():
+                    p = s.balamb / name.lower()
                 s.realms[name] = len(list(p.iterdir())) if p.is_dir() else None
+            pool = sh(["zpool", "list", "-H", "-o", "name"]).splitlines()
+            if pool and sh(["zfs", "get", "-H", "-o", "value", "keystatus", f"{pool[0]}/esthar"]).strip() == "unavailable":
+                s.realms["Esthar"] = None  # locked: run `esthar unlock`
         noise = ("callbacks suppressed",)  # rate-limit chatter, not news
         s.journal = [l for l in sh(["journalctl", "-p", "warning", "-n", "12", "-o", "short", "--no-pager", "-q"]).splitlines()
                      if l.strip() and not any(n in l for n in noise)][-3:]
