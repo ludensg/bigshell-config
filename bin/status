@@ -47,8 +47,12 @@ else s_sto=ok; [ "$rootp" -ge 85 ] && s_sto=look; fi
 # SYNC / BACKUP
 syn=$(systemctl is-active "syncthing@$USER" 2>/dev/null); [ "$syn" = active ] || syn=$(systemctl --user is-active syncthing 2>/dev/null)
 bk=""; [ -r "$HOME/.cache/bigshell/backup-last" ] && bk=$(cat "$HOME/.cache/bigshell/backup-last")
+# nightly pull from B2 (balamb-pull): "<iso time> ok ..." or "<iso time> failed: ..."
+pl=""; pr=""; [ -r "$HOME/.cache/bigshell/pull-last" ] && read -r pl pr _ < "$HOME/.cache/bigshell/pull-last"
 s_syn=off; [ "$syn" = active ] && s_syn=ok
 if [ -n "$bk" ]; then age=$(( ( $(date +%s) - $(date -d "$bk" +%s 2>/dev/null || echo 0) ) / 3600 )); s_syn=ok; [ "$age" -ge 48 ] && s_syn=look; fi
+if [ -n "$pl" ]; then page=$(( ( $(date +%s) - $(date -d "$pl" +%s 2>/dev/null || echo 0) ) / 3600 ))
+  [ "$s_syn" = off ] && s_syn=ok; { [ "$page" -ge 48 ] || [ "$pr" != ok ]; } && s_syn=look; fi
 # SHARES
 smb=$(systemctl is-active smbd 2>/dev/null); s_shr=off; [ "$smb" = active ] && s_shr=ok
 # UPDATES
@@ -92,7 +96,7 @@ sect "$s_net" "NETWORK" "${C7}${lan:-${C9}no lan}$N${sep}${C8}tailnet$N ${ts:-${
 if [ -n "$pool" ]; then sect "$s_sto" "STORAGE" "${C8}pool$N $pn $(col $s_sto)${phl,,}$N  $(meter "$pc" "$mw") ${C15}$pa/$ps$N"
   more "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N"
 else sect "$s_sto" "STORAGE" "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N${sep}${C8}pool not created yet$N"; fi
-sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" || echo "${C8}syncthing not set up")${sep}$( [ -n "$bk" ] && echo "${C7}backup ${age}h ago" || echo "${C8}no backup record yet")"
+sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" || echo "${C8}syncthing not set up")${sep}$( [ -n "$bk" ] && echo "${C7}backup ${age}h ago" || { [ -z "$pl" ] && echo "${C8}no backup record yet"; })$( [ -n "$pl" ] && { [ "$pr" = ok ] && echo "${bk:+$sep}${C7}pulled ${page}h ago" || echo "${bk:+$sep}${C11}last pull failed${N}"; })"
 sect "$s_shr" "SHARES" "$( [ "$smb" = active ] && echo "${C7}samba running" || echo "${C8}samba not set up")"
 sect "$s_upd" "UPDATES" "$( [ "$upn" -gt 0 ] && echo "${C11}$upn pending" || echo "${C7}up to date")$( [ $reboot = yes ] && echo "${sep}${C11}reboot required")"
 gap

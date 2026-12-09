@@ -2,6 +2,7 @@
 # Install or update the Big Shell node theme for the current user.
 #   ./install.sh            user parts (prompt, banner, status, desk). No sudo.
 #   ./install.sh --console  also the monitor's colours, font and quiet kernel messages (sudo).
+#   ./install.sh --pull     also the nightly pull of the B2 backups into /srv/balamb (sudo).
 # Safe to run again after every `git pull`.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
@@ -18,8 +19,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-for c in splash phase bigshell gui esthar manual; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
-say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, manual) linked from $REPO"
+for c in splash phase bigshell gui esthar manual balamb-pull; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, manual, balamb-pull) linked from $REPO"
 
 # point status and desk at the archive once the ZFS pool exists
 [ ! -s "$HOME/.config/bigshell/balamb" ] && [ -d /srv/balamb ] && { mkdir -p "$HOME/.config/bigshell"; echo /srv/balamb > "$HOME/.config/bigshell/balamb"; say "archive found at /srv/balamb"; }
@@ -67,5 +68,13 @@ if [ "${1:-}" = "--console" ]; then
   sudo sed -i 's/^FONTFACE=.*/FONTFACE="TerminusBold"/; s/^FONTSIZE=.*/FONTSIZE="16x32"/' /etc/default/console-setup
   sudo systemctl daemon-reload && sudo systemctl enable -q bigshell-console.service && sudo systemctl restart bigshell-console.service
   say "monitor colours, font and quiet console set"
+fi
+if [ "${1:-}" = "--pull" ]; then
+  command -v restic >/dev/null || sudo apt install -y restic
+  [ -r "$HOME/.config/balamb/restic.env" ] || say "note: no $HOME/.config/balamb/restic.env yet, the pull will fail until it exists"
+  sed "s|@USER@|$USER|; s|@REPO@|$REPO|" "$REPO/server/balamb-pull.service.in" | sudo tee /etc/systemd/system/balamb-pull.service >/dev/null
+  sudo install -m644 "$REPO/server/balamb-pull.timer" /etc/systemd/system/balamb-pull.timer
+  sudo systemctl daemon-reload && sudo systemctl enable -q --now balamb-pull.timer
+  say "nightly pull on: $(systemctl show -p NextElapseUSecRealtime --value balamb-pull.timer | sed 's/^$/5:30 AM/') (run it now: balamb-pull)"
 fi
 say "done. Open a new login (or run: exec bash -l) to see it."
