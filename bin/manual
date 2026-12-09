@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# manual: the Big Shell manual (docs/manual.md in the theme repo).
+#   manual          open it (q quits, /word searches)
+#   manual WORD     open it at the first section that mentions WORD
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+F="$REPO/docs/manual.md"
+[ -r "$F" ] || { echo "manual not found at $F (try: bigshell update)"; exit 1; }
+case "${1:-}" in help|-h|--help) sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//'; exit ;; esac
+e=$'\e['
+render() {  # headings bright + underlined, `code` and indented commands green
+  sed -E \
+    -e "s/^# (.*)/${e}97;4m\1${e}0m/" \
+    -e "s/^## (.*)/${e}92m■${e}0m ${e}97;4m\1${e}0m/" \
+    -e "s/^(    )([^ ].*)/\1${e}92m\2${e}0m/" \
+    -e "s/\`([^\`]+)\`/${e}96m\1${e}0m/g" "$F"
+}
+[ "$TERM" = linux ] && render() { sed -E -e 's/^## /# /' -e 's/`//g' "$F"; }
+if [ -t 1 ]; then
+  if [ -n "${1:-}" ]; then
+    # jump to the heading of the first section that mentions the word
+    n=$(awk -v w="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" '/^## /{h=NR} h && index(tolower($0),w){print h; exit}' "$F")
+    [ -z "$n" ] && { echo "nothing in the manual mentions \"$1\""; exit 1; }
+    render | LESSCHARSET=utf-8 less -R +"${n}g"
+  else render | LESSCHARSET=utf-8 less -R; fi
+else cat "$F"; fi
