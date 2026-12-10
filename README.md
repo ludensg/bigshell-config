@@ -13,6 +13,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/phase` | Show or set the phase box (CAUTION / EVASION / ALERT) |
 | `bin/esthar` | Lock and unlock the encrypted Esthar realm (`esthar`, `esthar unlock`, `esthar lock`) |
 | `bin/manual` + `docs/manual.md` | The server manual: `manual`, or `manual WORD` to jump to a topic |
+| `bin/balamb-pull` + `server/` | Nightly pull of every drive's newest B2 backup into `/srv/balamb` (never deletes). Install with `./install.sh --pull` |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
 | `bin/gui` + `gui/` | Graphical desktop for the monitor (Openbox, tint2 bar, Alacritty). Install with `./install.sh --gui`, start with `gui` |
 | `console/` | Monitor colours, Terminus font, quiet kernel messages |
@@ -25,6 +26,7 @@ git clone https://github.com/ludensg/bigshell-config.git ~/bigshell-config   # f
 cd ~/bigshell-config && git pull && ./install.sh                         # every update
 ./install.sh --console                                                   # monitor parts (sudo)
 ./install.sh --gui                                                       # graphical desktop packages (sudo)
+./install.sh --pull                                                      # nightly pull of the B2 backups (sudo)
 ```
 
 Files are symlinked from the repo, so after a `git pull` the new version is live.

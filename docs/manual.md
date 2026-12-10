@@ -51,6 +51,25 @@ Connect from the PC: `ssh raiden@bigshell` (works anywhere over Tailscale).
 Copy files from the PC with scp, e.g. `scp file.pdf raiden@bigshell:/srv/balamb/highwind/`.
 
 
+## BACKUPS AND THE NIGHTLY PULL
+
+The PCs back up their Balamb folders to B2 every night at 3 AM (Restic).
+At 5:30 AM Big Shell pulls the newest backup of every drive into
+/srv/balamb, so all drives end up in the same realm folders.
+
+    balamb-pull             pull now
+    balamb-pull last        when it last ran and how it went
+    balamb-pull --dry-run   show what would change
+
+The pull never deletes. A file removed on a PC stays here until the
+Clean-up function handles it. Esthar is pulled only while it is
+unlocked; after a reboot, `esthar unlock` and it catches up next run
+(or run `balamb-pull` by hand). The `status` board shows the last pull.
+
+The backup settings and password are in ~/.config/balamb/ (private).
+They are also in the password manager. Never put them in this repo.
+
+
 ## REBOOT AND SHUTDOWN
 
     sudo reboot       restart (then: esthar unlock)
@@ -101,5 +120,4 @@ drive can be added later as a mirror (zpool attach) to repair in place.
 
 ## STILL TO SET UP
 
-Samba (shares for the PC), Syncthing (sync), and pulling the Restic backup
-from B2 onto the server (which doubles as the restore test).
+Samba (shares for the PC), then maybe Syncthing.

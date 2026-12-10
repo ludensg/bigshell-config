@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Balamb pull, after the PCs' 3 AM backups
+
+[Timer]
+OnCalendar=*-*-* 05:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

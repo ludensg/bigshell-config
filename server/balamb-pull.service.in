@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull the newest Balamb backups from B2 into /srv/balamb
+Wants=network-online.target
+After=network-online.target zfs-mount.service
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@REPO@/bin/balamb-pull
+Nice=10
+IOSchedulingClass=idle

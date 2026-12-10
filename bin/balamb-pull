@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# balamb-pull: bring the newest backup of every drive from B2 into /srv/balamb.
+#   balamb-pull            pull now (the nightly timer runs it at 5:30 AM)
+#   balamb-pull --dry-run  show what would change, change nothing
+#   balamb-pull last       when it last ran and how it went
+# Every drive (C:, X8, easystore...) lands in the same realm folders.
+# It never deletes anything here: deleting is the Clean-up function's job.
+# Esthar is pulled only while it is unlocked; otherwise it waits for the next run.
+set -uo pipefail
+ENV=${BALAMB_ENV:-$HOME/.config/balamb/restic.env}
+ROOT=${BALAMB_ROOT:-/srv/balamb}
+REGDRIVE=${BALAMB_REGISTRY_DRIVE:-drive-c}   # the one drive whose registry/ is the real one
+FOLDERS="highwind ganymede esthar hold intake quarantine"
+STATE=$HOME/.cache/bigshell/pull-last
+e=$'\e[' N="${e}0m" C8="${e}90m" C9="${e}91m" C10="${e}92m" C11="${e}93m"
+mk="■"; [ "${TERM:-dumb}" = linux ] && mk="#"
+[ -t 1 ] || { N=""; C8=""; C9=""; C10=""; C11=""; }
+say()  { printf '%s%s%s %s\n' "$C10" "$mk" "$N" "$*"; }
+warn() { printf '%s%s%s %s\n' "$C11" "$mk" "$N" "$*"; }
+die()  { printf '%s%s%s %s\n' "$C9" "$mk" "$N" "$*" >&2; record "failed: $*"; exit 1; }
+record() { mkdir -p "${STATE%/*}"; printf '%s %s\n' "$(date -Iseconds)" "$1" > "$STATE"; }
+
+case "${1:-}" in
+  help|-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  last) if [ -r "$STATE" ]; then cat "$STATE"; else echo "never ran"; fi
+        command -v journalctl >/dev/null && journalctl -u balamb-pull -n 15 --no-pager -q 2>/dev/null
+        exit ;;
+  --dry-run) DRY=(--dry-run -v) ;;
+  "") DRY=() ;;
+  *) echo "unknown option $1 (try: balamb-pull help)"; exit 1 ;;
+esac
+
+command -v restic >/dev/null || die "restic is not installed (sudo apt install restic)"
+[ -r "$ENV" ] || die "no backup settings at $ENV"
+# shellcheck disable=SC1090
+. "$ENV"
+[ -d "$ROOT" ] && [ -w "$ROOT" ] || die "$ROOT is missing or not writable (is the pool imported?)"
+
+# Esthar must be its own unlocked, mounted dataset, or its files would land unencrypted.
+esthar_open() {
+  command -v zfs >/dev/null || return 1
+  local ds; ds=$(zfs list -H -o name "$ROOT/esthar" 2>/dev/null) || return 1
+  [ "$(zfs get -H -o value keystatus "$ds" 2>/dev/null)" = available ] &&
+  [ "$(zfs get -H -o value mounted "$ds" 2>/dev/null)" = yes ]
+}
+
+# newest snapshot of each drive: "id<TAB>path inside the snapshot<TAB>drive tag<TAB>time"
+snaps=$(restic snapshots --tag balamb --latest 1 --json --quiet | python3 -c '
+import json, re, sys
+for s in json.load(sys.stdin):
+    p = s["paths"][0]
+    m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)          # C:\balamb -> /C/balamb
+    if m: p = "/" + m.group(1) + "/" + m.group(2).replace("\\", "/")
+    tag = next((t for t in s.get("tags") or [] if t.startswith("drive-")), "drive-?")
+    print(s["short_id"], p.rstrip("/"), tag, s["time"][:16], sep="\t")
+') || die "could not read the snapshot list from B2"
+[ -n "$snaps" ] || die "no snapshots tagged balamb in the repository"
+
+fail=0; skipped=""; n=0
+esthar_open || warn "Esthar is locked: its files wait for the next pull (esthar unlock first)"
+while IFS=$'\t' read -r id base tag when; do
+  n=$((n+1))
+  say "$tag  snapshot $id from $when"
+  # top-level folders this snapshot actually has
+  have=$(restic ls --json --quiet "$id" "$base" | python3 -c '
+import json, sys
+for line in sys.stdin:
+    try: n = json.loads(line)
+    except ValueError: continue
+    if n.get("type") == "dir" and n.get("path", "").count("/") == sys.argv[1].count("/") + 1:
+        print(n["name"])
+' "$base")
+  want=$FOLDERS; [ "$tag" = "$REGDRIVE" ] && want="$want registry"
+  for d in $want; do
+    grep -qx "$d" <<<"$have" || continue
+    if [ "$d" = esthar ] && ! esthar_open; then skipped="esthar"; continue; fi
+    mkdir -p "$ROOT/$d"
+    printf '  %s%-11s%s ' "$C8" "$d" "$N"
+    out=$(restic restore "$id:$base/$d" --target "$ROOT/$d" --overwrite if-changed "${DRY[@]}" 2>&1)
+    rc=$?
+    if [ $rc -eq 0 ]; then printf '%s\n' "$(grep -m1 -E '^Summary:' <<<"$out" | sed 's/^Summary: //')"
+    else printf '%sfailed%s\n' "$C9" "$N"; printf '%s\n' "$out" | tail -5 >&2; fail=1; fi
+  done
+done <<<"$snaps"
+
+[ ${#DRY[@]} -gt 0 ] && { say "dry run: nothing was changed"; exit $fail; }
+if [ $fail -ne 0 ]; then record "failed: see journalctl -u balamb-pull"; exit 1; fi
+record "ok $n drive(s)${skipped:+, $skipped skipped (locked)}"
+say "done: $n drive(s) pulled into $ROOT${skipped:+ ($skipped skipped, locked)}"
