@@ -84,10 +84,47 @@ server needs a GitHub sign-in once: `gh auth login`):
     ./install.sh --fulton                                start it as a service
 
 
+## REORGANISING BALAMB BY HAND
+
+You can tidy Balamb directly on the server (in a terminal, on the
+desktop with `gui`, or with WinSCP as raiden; the \\bigshell\balamb
+share itself is read-only):
+make subfolders, move files, rename them, add new ones. You don't have to
+go through Fulton. Every night, before the backup, Fulton reconciles:
+
+  - Moves and renames are found by hash, and the registry follows them.
+    A new subfolder name (say "Funny" inside a trip folder) becomes a
+    tag suggestion; accept it on the Check screen or with
+    `fulton reconcile --accept-tags`.
+  - A file you add inside a filed folder joins that batch. A folder you
+    add on its own shows up as "not catalogued yet"; catalogue it where
+    it is with `fulton adopt PATH` (or the button on the Check screen).
+  - A file that is gone with no recorded deletion is brought back, from
+    the newest ZFS snapshot or else from B2, into a `_recovered` folder
+    next to where it lived. Look at it there: move it back where it
+    belongs, or delete it from `_recovered` to confirm you meant to delete
+    it. Nothing is ever deleted by Fulton.
+  - If more than a tenth of the archive (or 25 files) vanishes at once,
+    Fulton brings nothing back and raises an alarm instead: that looks
+    like a missing disk, not a tidy-up. Check `zpool status`.
+  - Files edited in place and exact duplicates are listed, not touched.
+
+Esthar is only checked while it is unlocked; a locked night leaves it
+alone. Run it yourself any time:
+
+    fulton reconcile --dry-run   what it would do, changing nothing
+    fulton reconcile             do it now
+    fulton adopt PATH            catalogue a hand-added folder in place
+    balamb-backup last           how last night's reconcile went
+
+The `status` board shows "missing files" in yellow if a night found
+missing files it couldn't bring back.
+
+
 ## BACKUPS
 
-Every night at 1:30 AM Big Shell backs up /srv/balamb to B2 (Restic),
-then verifies every filed batch that isn't verified yet. "Verified" means
+Every night at 1:30 AM Big Shell reconciles hand changes (see above),
+backs up /srv/balamb to B2 (Restic), then verifies every filed batch that isn't verified yet. "Verified" means
 all three of these passed:
 
   - the snapshot finished,
@@ -97,7 +134,8 @@ all three of these passed:
 Esthar is backed up as its own snapshot, and only while it is unlocked.
 A locked night just skips it; unlock it and run `balamb-backup`.
 
-    balamb-backup             back up now (and verify)
+    balamb-backup             reconcile, back up now, and verify
+    balamb-backup reconcile   reconcile only
     balamb-backup last        when it last ran and how it went
     balamb-backup verify      verify only
     balamb-backup sample      spot check: 50 random files from B2
