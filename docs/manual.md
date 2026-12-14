@@ -86,11 +86,23 @@ server needs a GitHub sign-in once: `gh auth login`):
 
 ## REORGANISING BALAMB BY HAND
 
-You can tidy Balamb directly on the server (in a terminal, on the
-desktop with `gui`, or with WinSCP as raiden; the \\bigshell\balamb
-share itself is read-only):
-make subfolders, move files, rename them, add new ones. You don't have to
-go through Fulton. Every night, before the backup, Fulton reconciles:
+You can tidy Balamb directly, without going through Fulton. The archive
+is read-only until you flip the switch, so changes are always deliberate:
+
+    balamb               read-only or writable?
+    balamb unlock        writable for 4 hours (balamb unlock 8, or 0 = until locked)
+    balamb lock          read-only again, and Fulton catches up right away
+
+While it's unlocked, open \\bigshell\balamb-edit in Explorer and work as
+usual: make subfolders, move, rename, add files. Moves inside the share
+happen on the server, so even big folders move instantly. Esthar and the
+registry never appear there (a locked Esthar is an empty folder, and
+anything put in it would land unencrypted); reorganise Esthar on the
+server itself, after `esthar unlock`. A reboot always starts read-only.
+You can also work in a terminal or the `gui` desktop as raiden.
+
+When you lock it again (and every night before the backup), Fulton
+reconciles:
 
   - Moves and renames are found by hash, and the registry follows them.
     A new subfolder name (say "Funny" inside a trip folder) becomes a
@@ -236,6 +248,7 @@ drive can be added later as a mirror (zpool attach) to repair in place.
 ## SHARES
 
     \\bigshell\balamb          the whole archive, READ-ONLY
+    \\bigshell\balamb-edit     the archive, writable, only after `balamb unlock`
     \\bigshell\intake          drop files here (writable)
     \\bigshell\esthar-intake   sensitive files, only while Esthar is open
     \\bigshell\tanker          casual holding space (writable)

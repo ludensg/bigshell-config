@@ -1,5 +1,6 @@
 # Big Shell writable shares, added by bigshell-config (install.sh --intake).
-# The main [balamb] share stays read-only; these are the only writable places.
+# The main [balamb] share stays read-only. These are the writable places
+# (balamb-edit only while switched on with `balamb unlock`).
 # Drop files here from Explorer, then file them with Fulton in the browser.
 
 [intake]
@@ -51,3 +52,25 @@
    directory mask = 0755
    hosts allow = 127.0.0.1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10
    hosts deny = ALL
+
+# The archive itself, writable, but only after `balamb unlock` (a deliberate
+# switch; `balamb lock` or a reboot closes it, and Fulton then catches up with
+# what you changed). Esthar and the registry are never shown here: a locked
+# Esthar is an empty folder, and anything put in it would land unencrypted.
+[balamb-edit]
+   comment = Balamb, writable (only after: balamb unlock)
+   path = @ROOT@
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @USER@
+   force user = @USER@
+   force group = @USER@
+   create mask = 0644
+   directory mask = 0755
+   hosts allow = 127.0.0.1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10
+   hosts deny = ALL
+   veto files = /esthar/registry/backup-copy/.fulton-partial-*/.fulton-drive.json/
+   delete veto files = no
+   root preexec = /usr/local/sbin/bigshell-balamb-open
+   root preexec close = yes

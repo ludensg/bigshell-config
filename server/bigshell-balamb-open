@@ -1,0 +1,5 @@
+#!/bin/sh
+# Succeeds only while the archive has been switched to writable (balamb unlock).
+# Samba runs it before opening the balamb-edit share (root preexec close).
+# The switch lives in /run, so every reboot starts read-only again.
+[ -e /run/bigshell/balamb-writable ]

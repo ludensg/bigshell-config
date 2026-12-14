@@ -106,7 +106,7 @@ sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" ||
 sect "$s_shr" "SHARES" "$( [ "$smb" = active ] && echo "${C7}samba running" || echo "${C8}samba not set up")"
 sect "$s_upd" "UPDATES" "$( [ "$upn" -gt 0 ] && echo "${C11}$upn pending" || echo "${C7}up to date")$( [ $reboot = yes ] && echo "${sep}${C11}reboot required")"
 gap
-sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")$( [ $eslock = yes ] && echo "${sep}${C11}esthar locked${N} ${C8}(esthar unlock)${N}")"
+sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")$( [ $eslock = yes ] && echo "${sep}${C11}esthar locked${N} ${C8}(esthar unlock)${N}")$( [ -e /run/bigshell/balamb-writable ] && echo "${sep}${C11}writable${N} ${C8}(balamb lock)${N}")"
 gap
 rule "$bl"
 printf '  %s%s%s ok  %s%s%s check  %s%s%s alert  %s%s%s not set up%s\n' "$C2" "$mk" "$C8" "$C13" "$mk" "$C8" "$C9" "$mk" "$C8" "$C8" "$mk" "$C8" "$N"

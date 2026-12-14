@@ -4,7 +4,7 @@
 #   ./install.sh --console  also the monitor's colours, font and quiet kernel messages (sudo).
 #   ./install.sh --pull     also the nightly pull of the B2 backups into /srv/balamb (sudo).
 #   ./install.sh --backup   Big Shell backs itself up to B2 nightly and verifies; monthly spot check (sudo).
-#   ./install.sh --intake   the writable intake, esthar-intake and tanker Samba shares (sudo);
+#   ./install.sh --intake   the writable intake, esthar-intake, tanker and balamb-edit Samba shares (sudo);
 #                           creates the Tanker dataset (/srv/tanker, snapshots, no B2) if missing.
 #   ./install.sh --snapshots  automatic ZFS snapshots: hourly kept 2 days, daily kept a month (sudo).
 #   ./install.sh --fulton   run Fulton as a service, opened at http://bigshell over Tailscale (sudo).
@@ -29,8 +29,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-for c in splash phase bigshell gui esthar manual balamb-pull balamb-backup; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
-say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, manual, balamb-pull, balamb-backup) linked from $REPO"
+for c in splash phase bigshell gui esthar balamb manual balamb-pull balamb-backup; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, balamb, manual, balamb-pull, balamb-backup) linked from $REPO"
 
 # point status and desk at the archive once the ZFS pool exists
 [ ! -s "$HOME/.config/bigshell/balamb" ] && [ -d /srv/balamb ] && { mkdir -p "$HOME/.config/bigshell"; echo /srv/balamb > "$HOME/.config/bigshell/balamb"; say "archive found at /srv/balamb"; }
@@ -109,13 +109,14 @@ if has --intake; then
   fi
   [ -d "$TANKER" ] && sudo chown "$USER:$USER" "$TANKER"
   sudo install -m755 "$REPO/server/bigshell-esthar-open" /usr/local/sbin/bigshell-esthar-open
+  sudo install -m755 "$REPO/server/bigshell-balamb-open" /usr/local/sbin/bigshell-balamb-open
   sed "s|@USER@|$USER|g; s|@ROOT@|$ROOT|g; s|@ESTHAR@|${BS_ESTHAR:-balamb/esthar}|g; s|@TANKER@|$TANKER|g" "$REPO/server/samba-intake.conf.in" \
     | sudo tee /etc/samba/bigshell-intake.conf >/dev/null
   grep -q '^[[:space:]]*include = /etc/samba/bigshell-intake.conf' /etc/samba/smb.conf ||
     printf '\n# Big Shell intake shares (bigshell-config)\ninclude = /etc/samba/bigshell-intake.conf\n' | sudo tee -a /etc/samba/smb.conf >/dev/null
   if sudo testparm -s >/dev/null 2>&1; then
     sudo systemctl reload smbd
-    say "shares on: \\\\bigshell\\intake, \\\\bigshell\\esthar-intake and \\\\bigshell\\tanker (sign in as $USER)"
+    say "shares on: \\\\bigshell\\intake, \\\\bigshell\\esthar-intake, \\\\bigshell\\tanker, and \\\\bigshell\\balamb-edit after 'balamb unlock' (sign in as $USER)"
   else
     warn "testparm found a problem in the Samba settings: run 'sudo testparm -s' and fix it before anything else"
   fi

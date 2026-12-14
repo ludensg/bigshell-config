@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# balamb: the read/write switch for the archive. Read-only unless you turn it on.
+#   balamb               is it read-only or writable?
+#   balamb unlock [H]    make \\bigshell\balamb-edit writable for H hours (default 4, 0 = until locked)
+#   balamb lock          read-only again, then Fulton catches up with what you changed
+# Every reboot starts read-only. Esthar and the registry never appear in balamb-edit.
+FLAG=/run/bigshell/balamb-writable
+e=$'\e[' N="${e}0m" C8="${e}90m" C9="${e}91m" C10="${e}92m" C11="${e}93m" C15="${e}97m"
+mk="■"; [ "${TERM:-dumb}" = linux ] && mk="#"
+say()  { printf '%s%s%s %s\n' "$C10" "$mk" "$N" "$*"; }
+warn() { printf '%s%s%s %s\n' "$C11" "$mk" "$N" "$*"; }
+die()  { printf '%s%s%s %s\n' "$C9" "$mk" "$N" "$*" >&2; exit 1; }
+relock() { systemctl list-timers --all --no-legend balamb-relock.timer 2>/dev/null | awk 'NF {print $1, $2, $3}'; }
+fulton_bin() { command -v fulton 2>/dev/null || { [ -x "$HOME/.local/bin/fulton" ] && echo "$HOME/.local/bin/fulton"; }; }
+
+case "${1:-}" in
+  "")
+    if [ -e "$FLAG" ]; then
+      t=$(relock)
+      warn "Balamb is ${C15}writable${N} through \\\\bigshell\\balamb-edit${t:+ until $t}   (balamb lock)"
+    else
+      say "Balamb is ${C15}read-only${N}   (balamb unlock to reorganise it from Explorer)"
+    fi ;;
+  unlock|open)
+    h=${2:-4}
+    [[ $h =~ ^[0-9]+$ ]] || die "hours must be a number (0 = until you lock it)"
+    sudo install -d -m755 /run/bigshell && sudo touch "$FLAG" || die "couldn't switch it on"
+    sudo systemctl stop balamb-relock.timer balamb-relock.service 2>/dev/null; sudo systemctl reset-failed balamb-relock.timer balamb-relock.service 2>/dev/null
+    if [ "$h" -gt 0 ]; then
+      sudo systemd-run --quiet --unit=balamb-relock --on-active="${h}h" \
+        --setenv=BALAMB_USER="$USER" --setenv=BALAMB_HOME="$HOME" \
+        "$(readlink -f "$0")" lock --timer >/dev/null ||
+        warn "couldn't set the automatic re-lock; remember to run: balamb lock"
+      say "Balamb is writable through \\\\bigshell\\balamb-edit for ${h}h (balamb lock ends it sooner)"
+    else
+      say "Balamb is writable through \\\\bigshell\\balamb-edit until you run: balamb lock"
+    fi
+    root=$(cat "$HOME/.config/bigshell/balamb" 2>/dev/null); root=${root:-/srv/balamb}
+    for d in "$root"/*/; do
+      case $(basename "$d") in esthar|registry) continue ;; esac
+      [ -w "$d" ] || warn "$d isn't writable by $USER, so Explorer will say access denied there (fix: sudo chown $USER: $d)"
+    done
+    echo "  Esthar and the registry don't appear there. Moves inside the share are instant;"
+    echo "  Fulton follows them by hash when you lock it again (or tonight at 1:30 AM)." ;;
+  lock|close)
+    timer=no; [ "${2:-}" = --timer ] && [ "$(id -u)" = 0 ] && timer=yes
+    if [ $timer = yes ]; then  # the automatic re-lock runs as root, then reconciles as the owner
+      rm -f "$FLAG"; command -v smbcontrol >/dev/null && smbcontrol smbd close-share balamb-edit 2>/dev/null
+      u=${BALAMB_USER:-raiden} hm=${BALAMB_HOME:-/home/${BALAMB_USER:-raiden}}
+      f=$hm/.local/bin/fulton; [ -x "$f" ] || f=$(command -v fulton) || exit 0
+      exec runuser -u "$u" -- env HOME="$hm" PATH="$hm/.local/bin:/usr/local/bin:/usr/bin:/bin" "$f" reconcile
+    fi
+    sudo rm -f "$FLAG"; sudo systemctl stop balamb-relock.timer 2>/dev/null; sudo systemctl reset-failed balamb-relock.timer balamb-relock.service 2>/dev/null
+    [ -e "$FLAG" ] && die "couldn't switch it off (try: sudo rm $FLAG)"
+    # drop open Explorer windows on the writable share; new ones are refused
+    command -v smbcontrol >/dev/null && sudo smbcontrol smbd close-share balamb-edit 2>/dev/null
+    say "Balamb is read-only again"
+    if f=$(fulton_bin); then
+      say "Fulton is catching up with your changes (fulton reconcile)"
+      "$f" reconcile || warn "reconcile needs a look: see above, or Check › Reconcile at http://bigshell"
+    fi ;;
+  help|-h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown option $1 (try: balamb help)" ;;
+esac

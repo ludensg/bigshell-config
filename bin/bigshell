@@ -22,7 +22,7 @@ if [ -n "${1:-}" ]; then
               && "$repo/bin/splash" update ;;
     help|-h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
     status|desk) sed -n '2,12p' "$BIN/$1" | grep '^#' | sed 's/^# \{0,1\}//' ;;
-    monitor|splash|phase|bigshell|gui|esthar|manual|balamb-pull|balamb-backup) "$BIN/$1" help ;;
+    monitor|splash|phase|bigshell|gui|esthar|balamb|manual|balamb-pull|balamb-backup) "$BIN/$1" help ;;
     *) echo "no Big Shell command called $1 (try: bigshell)"; exit 1 ;;
   esac
   exit
@@ -43,6 +43,9 @@ head_ "ARCHIVE"
 cmd esthar        "is the encrypted realm locked or open?"
 sub "  esthar unlock"  "open it (needed after every reboot)"
 sub "  esthar lock"    "close it again"
+cmd balamb        "is the archive read-only or writable?"
+sub "  balamb unlock"  "writable from Explorer for 4 hours (\\\\bigshell\\balamb-edit)"
+sub "  balamb lock"    "read-only again; Fulton catches up"
 cmd balamb-backup "reconcile, back up /srv/balamb to B2, then verify"
 sub "  balamb-backup last"   "when it last ran (nightly at 1:30 AM)"
 sub "  balamb-backup verify" "verify filed batches against B2"
@@ -56,6 +59,7 @@ head_ "FULTON AND INTAKE"
 sub "  http://bigshell"    "Fulton in a browser, on any device with Tailscale"
 sub "  \\\\bigshell\\intake"  "drop files here from Explorer, then file them"
 sub "  \\\\bigshell\\esthar-intake" "sensitive files (only while Esthar is open)"
+sub "  \\\\bigshell\\balamb-edit" "reorganise the archive (only after balamb unlock)"
 sub "  fulton plans"       "every plan and whether it is verified"
 sub "  \\\\bigshell\\tanker"  "casual holding space (snapshots, no B2)"
 gap
