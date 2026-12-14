@@ -1,0 +1,12 @@
+[Unit]
+Description=Monthly spot check: restic check, then 50 random archived files restored from B2 and hash-checked
+Wants=network-online.target
+After=network-online.target zfs-mount.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/bin/balamb-backup sample 50
+Nice=10
+IOSchedulingClass=idle

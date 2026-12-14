@@ -1,0 +1,7 @@
+#!/bin/sh
+# Succeeds only while the encrypted Esthar dataset is unlocked and mounted.
+# Samba runs it before opening the esthar-intake share (root preexec close).
+PATH=/usr/sbin:/sbin:/usr/bin:/bin
+ds=${1:-balamb/esthar}
+[ "$(zfs get -H -o value keystatus "$ds" 2>/dev/null)" = available ] &&
+[ "$(zfs get -H -o value mounted "$ds" 2>/dev/null)" = yes ]

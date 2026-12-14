@@ -3,9 +3,11 @@
 #   balamb-pull            pull now (the nightly timer runs it at 5:30 AM)
 #   balamb-pull --dry-run  show what would change, change nothing
 #   balamb-pull last       when it last ran and how it went
+#   balamb-pull retire     switch the nightly pull off for good (once Big Shell backs itself up)
 # Every drive (C:, X8, easystore...) lands in the same realm folders.
 # It never deletes anything here: deleting is the Clean-up function's job.
 # Esthar is pulled only while it is unlocked; otherwise it waits for the next run.
+# Only the PCs' snapshots (tagged drive-...) are pulled, never Big Shell's own.
 set -uo pipefail
 ENV=${BALAMB_ENV:-$HOME/.config/balamb/restic.env}
 ROOT=${BALAMB_ROOT:-/srv/balamb}
@@ -21,10 +23,15 @@ die()  { printf '%s%s%s %s\n' "$C9" "$mk" "$N" "$*" >&2; record "failed: $*"; ex
 record() { mkdir -p "${STATE%/*}"; printf '%s %s\n' "$(date -Iseconds)" "$1" > "$STATE"; }
 
 case "${1:-}" in
-  help|-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  help|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
   last) if [ -r "$STATE" ]; then cat "$STATE"; else echo "never ran"; fi
         command -v journalctl >/dev/null && journalctl -u balamb-pull -n 15 --no-pager -q 2>/dev/null
         exit ;;
+  retire)
+    sudo systemctl disable --now balamb-pull.timer || exit 1
+    record "retired: Big Shell is the original now"
+    say "the nightly pull is off. The PCs' old snapshots stay in B2, untouched."
+    exit ;;
   --dry-run) DRY=(--dry-run -v) ;;
   "") DRY=() ;;
   *) echo "unknown option $1 (try: balamb-pull help)"; exit 1 ;;
@@ -51,7 +58,9 @@ for s in json.load(sys.stdin):
     p = s["paths"][0]
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)          # C:\balamb -> /C/balamb
     if m: p = "/" + m.group(1) + "/" + m.group(2).replace("\\", "/")
-    tag = next((t for t in s.get("tags") or [] if t.startswith("drive-")), "drive-?")
+    tag = next((t for t in s.get("tags") or [] if t.startswith("drive-")), None)
+    if tag is None:
+        continue                     # Big Shell backups: pulling them would undo moves made here
     print(s["short_id"], p.rstrip("/"), tag, s["time"][:16], sep="\t")
 ') || die "could not read the snapshot list from B2"
 [ -n "$snaps" ] || die "no snapshots tagged balamb in the repository"

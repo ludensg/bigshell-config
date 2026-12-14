@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# balamb-backup: back up the archive on Big Shell to B2, then verify it.
+#   balamb-backup              back up now (the nightly timer runs it at 1:30 AM)
+#   balamb-backup --no-verify  back up only (Fulton uses this, it verifies by itself)
+#   balamb-backup verify       verify every filed batch not verified yet
+#   balamb-backup sample       monthly spot check: restic check + 50 random files from B2
+#   balamb-backup last         when it last ran and how it went
+# /srv/balamb is one snapshot, Esthar is its own snapshot taken only while it is
+# unlocked (a locked Esthar would look as if its files had vanished).
+# Nothing here ever forgets or prunes snapshots.
+set -uo pipefail
+ENV=${BALAMB_ENV:-$HOME/.config/balamb/restic.env}
+ROOT=${BALAMB_ROOT:-/srv/balamb}
+CACHE=$HOME/.cache/bigshell
+STATE=$CACHE/backup-last            # ISO time of the last good backup (the status board reads it)
+JSON=$CACHE/backup-last.json        # the same with details (Fulton's Check screen reads it)
+VSTATE=$CACHE/verify-last           # "<time> ok|failed <what>"
+LOCK=$CACHE/backup.lock
+e=$'\e[' N="${e}0m" C8="${e}90m" C9="${e}91m" C10="${e}92m" C11="${e}93m"
+mk="■"; [ "${TERM:-dumb}" = linux ] && mk="#"
+[ -t 1 ] || { N=""; C8=""; C9=""; C10=""; C11=""; }
+say()  { printf '%s%s%s %s\n' "$C10" "$mk" "$N" "$*"; }
+warn() { printf '%s%s%s %s\n' "$C11" "$mk" "$N" "$*"; }
+die()  { printf '%s%s%s %s\n' "$C9" "$mk" "$N" "$*" >&2; json failed "" "$*"; exit 1; }
+json() {  # json RESULT SNAPSHOT NOTE
+  mkdir -p "$CACHE"
+  python3 -c 'import json, sys; print(json.dumps(dict(zip(["when", "result", "snapshot", "note"], sys.argv[1:]))))' \
+    "$(date -Iseconds)" "$1" "$2" "$3" > "$JSON"
+}
+fulton_bin() { command -v fulton 2>/dev/null || { [ -x "$HOME/.local/bin/fulton" ] && echo "$HOME/.local/bin/fulton"; }; }
+verify() {  # verify ARGS...: run fulton verify and record the outcome
+  local f; f=$(fulton_bin) || { warn "Fulton isn't installed here, so nothing was verified"; return 0; }
+  "$f" verify "$@"; local rc=$?
+  mkdir -p "$CACHE"
+  if [ $rc -eq 0 ]; then printf '%s ok %s\n' "$(date -Iseconds)" "$*" > "$VSTATE"
+  else printf '%s failed %s\n' "$(date -Iseconds)" "$*" > "$VSTATE"; fi
+  return $rc
+}
+
+VERIFY=yes
+mkdir -p "$CACHE"
+case "${1:-}" in
+  help|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  last) if [ -r "$JSON" ]; then cat "$JSON"; else echo "no backup from this server yet"; fi
+        [ -r "$VSTATE" ] && echo "verify: $(cat "$VSTATE")"
+        command -v journalctl >/dev/null && journalctl -u balamb-backup -u balamb-sample -n 15 --no-pager -q 2>/dev/null
+        exit ;;
+  verify) exec 9>"$LOCK"; flock -w 21600 9 || die "another backup is still running"
+          verify --pending; exit ;;
+  sample) exec 9>"$LOCK"; flock -w 21600 9 || die "another backup is still running"
+          verify --sample "${2:-50}"; exit ;;
+  --no-verify) VERIFY=no ;;
+  "") ;;
+  *) echo "unknown option $1 (try: balamb-backup help)"; exit 1 ;;
+esac
+
+mkdir -p "$CACHE"
+exec 9>"$LOCK"
+flock -n 9 || { warn "another backup is running; waiting for it to finish"; flock -w 21600 9 || die "the other backup is still running after 6 hours"; }
+command -v restic >/dev/null || die "restic is not installed (sudo apt install restic)"
+[ -r "$ENV" ] || die "no backup settings at $ENV"
+set -a
+# shellcheck disable=SC1090
+. "$ENV"
+set +a
+[ -d "$ROOT/registry" ] || die "$ROOT is missing (is the pool imported? try: zpool status)"
+
+esthar_open() {
+  command -v zfs >/dev/null || return 1
+  local ds; ds=$(zfs list -H -o name "$ROOT/esthar" 2>/dev/null) || return 1
+  [ "$ds" != "$(zfs list -H -o name "$ROOT" 2>/dev/null)" ] &&
+  [ "$(zfs get -H -o value keystatus "$ds" 2>/dev/null)" = available ] &&
+  [ "$(zfs get -H -o value mounted "$ds" 2>/dev/null)" = yes ]
+}
+
+# A consistent copy of Fulton's registry: the live file may be mid-write.
+if [ -f "$ROOT/registry/fulton.db" ]; then
+  mkdir -p "$ROOT/registry/backup-copy"
+  python3 - "$ROOT/registry/fulton.db" "$ROOT/registry/backup-copy/fulton.db" <<'PY' || warn "couldn't copy the registry; the live file is backed up as it is"
+import sqlite3, sys
+src = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True, timeout=60)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+dst.close(); src.close()
+PY
+fi
+
+run_backup() {  # run_backup PATH TAGS [EXTRA...]; prints restic's lines, sets SNAP and RC
+  local path=$1 tags=$2; shift 2
+  local out; out=$(mktemp)
+  restic backup "$path" --tag "$tags" --exclude "$ROOT/**/.fulton-partial-*" "$@" 2>&1 | tee "$out"
+  RC=${PIPESTATUS[0]}
+  SNAP=$(grep -oE 'snapshot [0-9a-f]{8,} saved' "$out" | tail -1 | awk '{print $2}')
+  rm -f "$out"
+}
+
+say "backing up $ROOT (without Esthar) to B2"
+run_backup "$ROOT" balamb,server --exclude "$ROOT/esthar"
+main_rc=$RC main_snap=$SNAP
+note=""
+if [ $main_rc -ne 0 ] && [ $main_rc -ne 3 ]; then
+  json failed "" "restic backup exited with $main_rc"
+  die "the backup of $ROOT failed (restic exit $main_rc). Nothing was lost; it runs again tonight."
+fi
+[ $main_rc -eq 3 ] && note="some files couldn't be read"
+
+if esthar_open; then
+  say "backing up Esthar on its own"
+  run_backup "$ROOT/esthar" balamb,server,esthar
+  if [ $RC -ne 0 ] && [ $RC -ne 3 ]; then note="${note:+$note; }Esthar's backup failed (exit $RC)"; main_rc=1
+  else note="${note:+$note; }esthar snapshot $SNAP"; fi
+else
+  warn "Esthar is locked, so it wasn't backed up this time (esthar unlock, then balamb-backup)"
+  note="${note:+$note; }esthar skipped (locked)"
+fi
+
+if [ $main_rc -eq 0 ] || [ $main_rc -eq 3 ]; then
+  date -Iseconds > "$STATE"
+  json "$( [ $main_rc -eq 0 ] && echo ok || echo warn )" "$main_snap" "$note"
+  say "backed up: snapshot $main_snap${note:+ ($note)}"
+else
+  json failed "$main_snap" "$note"
+fi
+
+if [ "$VERIFY" = yes ]; then
+  say "verifying filed batches that aren't verified yet"
+  verify --pending || { warn "verify found a problem: see above, and keep every original copy"; exit 1; }
+fi
+[ $main_rc -eq 1 ] && exit 1
+exit $main_rc

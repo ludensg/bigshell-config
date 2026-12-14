@@ -31,6 +31,8 @@ case "${1:-}" in
       sudo zfs load-key "$DS" || die "wrong passphrase, or cancelled. Esthar stays locked."
     fi
     [ "$(mnt)" = yes ] || sudo zfs mount "$DS" || die "the key loaded but mounting failed"
+    # its own intake, inside the encryption (the esthar-intake share writes here)
+    [ -d "$(where)/intake" ] || sudo install -d -o "$USER" -g "$USER" -m700 "$(where)/intake"
     say "Esthar is open at $(where)" ;;
   lock|close)
     if [ "$(mnt)" = yes ]; then

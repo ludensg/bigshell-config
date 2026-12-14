@@ -1,0 +1,36 @@
+# Big Shell intake shares, added by bigshell-config (install.sh --intake).
+# The main [balamb] share stays read-only; these are the only writable places.
+# Drop files here from Explorer, then file them with Fulton in the browser.
+
+[intake]
+   comment = Balamb intake: drop files here, then file them in Fulton
+   path = @ROOT@/intake
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @USER@
+   force user = @USER@
+   force group = @USER@
+   create mask = 0644
+   directory mask = 0755
+   hosts allow = 127.0.0.1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10
+   hosts deny = ALL
+
+# Sensitive files go here instead, so they are written straight into the
+# encrypted Esthar dataset. While Esthar is locked the share refuses to open,
+# so nothing can land unencrypted in its empty mount folder.
+[esthar-intake]
+   comment = Esthar intake (sensitive; only while Esthar is unlocked)
+   path = @ROOT@/esthar/intake
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @USER@
+   force user = @USER@
+   force group = @USER@
+   create mask = 0600
+   directory mask = 0700
+   hosts allow = 127.0.0.1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10
+   hosts deny = ALL
+   root preexec = /usr/local/sbin/bigshell-esthar-open @ESTHAR@
+   root preexec close = yes

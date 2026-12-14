@@ -1,7 +1,7 @@
 # BIG SHELL MANUAL
 
 Big Shell is the home server. It keeps the Balamb archive on a 6 TB drive,
-and later it will also share it on the network, sync it, and back it up.
+shares it on the network, runs Fulton, and backs it up to B2.
 
 Open this page anytime with `manual`. To jump to a section, add a word:
 `manual esthar`, `manual reboot`, `manual drive`.
@@ -30,6 +30,8 @@ reinstall. The B2 backup copies are encrypted separately with the Restic key.
     /srv/balamb/highwind    Highwind realm
     /srv/balamb/ganymede    Ganymede realm
     /srv/balamb/esthar      Esthar realm (encrypted, see above)
+    /srv/balamb/intake      the intake share: files waiting for Fulton
+    /srv/balamb/registry    Fulton's registry, plans and reports
     ~/bigshell-config       this theme, its commands and this manual
 
 The system itself (Ubuntu) lives on the small NVMe drive. The archive
@@ -51,23 +53,82 @@ Connect from the PC: `ssh raiden@bigshell` (works anywhere over Tailscale).
 Copy files from the PC with scp, e.g. `scp file.pdf raiden@bigshell:/srv/balamb/highwind/`.
 
 
-## BACKUPS AND THE NIGHTLY PULL
+## FULTON: FILING THINGS INTO THE ARCHIVE
 
-The PCs back up their Balamb folders to B2 every night at 3 AM (Restic).
-At 5:30 AM Big Shell pulls the newest backup of every drive into
-/srv/balamb, so all drives end up in the same realm folders.
+Big Shell is the original copy of Balamb. Files come in through the
+intake share, Fulton files them, and Big Shell backs them up to B2.
 
-    balamb-pull             pull now
-    balamb-pull last        when it last ran and how it went
-    balamb-pull --dry-run   show what would change
+  1. Drop a folder into \\bigshell\intake from Explorer (copy, don't
+     move: the PC keeps its copy until the final wipe). Sign in as raiden
+     with the Samba password.
+  2. Open http://bigshell in a browser (any device with Tailscale on).
+     Point at the folder in intake, plan, fix anything flagged, apply.
+  3. Fulton backs up to B2 and verifies the batch on its own. The Check
+     screen shows each plan as "verified" once all three checks pass.
 
-The pull never deletes. A file removed on a PC stays here until the
-Clean-up function handles it. Esthar is pulled only while it is
-unlocked; after a reboot, `esthar unlock` and it catches up next run
-(or run `balamb-pull` by hand). The `status` board shows the last pull.
+Sensitive files: `esthar unlock` first, then use \\bigshell\esthar-intake
+instead. It only opens while Esthar is unlocked, so nothing ever lands
+unencrypted.
 
-The backup settings and password are in ~/.config/balamb/ (private).
-They are also in the password manager. Never put them in this repo.
+    fulton plans              every plan, and whether it is verified
+    fulton verify --pending   verify by hand (the nightly backup does it)
+    sudo systemctl restart fulton    if the page stops answering
+    journalctl -u fulton -n 30       what Fulton said lately
+
+Install or update Fulton itself (it is a private repository, so the
+server needs a GitHub sign-in once: `gh auth login`):
+
+    pipx install git+https://github.com/ludensg/fulton    first time
+    fulton update                                        later
+    ./install.sh --fulton                                start it as a service
+
+
+## BACKUPS
+
+Every night at 1:30 AM Big Shell backs up /srv/balamb to B2 (Restic),
+then verifies every filed batch that isn't verified yet. "Verified" means
+all three of these passed:
+
+  - the snapshot finished,
+  - `restic check` found no problems (it also reads back a slice of data),
+  - every file of the batch came back from B2 with the same SHA-256 hash.
+
+Esthar is backed up as its own snapshot, and only while it is unlocked.
+A locked night just skips it; unlock it and run `balamb-backup`.
+
+    balamb-backup             back up now (and verify)
+    balamb-backup last        when it last ran and how it went
+    balamb-backup verify      verify only
+    balamb-backup sample      spot check: 50 random files from B2
+
+On the first Sunday of each month a spot check restores 50 random files
+from B2 and compares their hashes. The `status` board shows the last
+backup, and "verify failed" in red if a check ever fails. If it does:
+keep every original copy, and get help with `balamb-backup last`.
+
+Nothing here ever forgets or prunes snapshots. The backup settings and
+password are in ~/.config/balamb/ (private) and in the password manager.
+Never put them in this repo.
+
+The old nightly pull (`balamb-pull`, which copied the PCs' backups down)
+is retired once Big Shell has its own verified backup:
+`balamb-pull retire`. The PCs' old snapshots stay in B2.
+
+
+## UNDO: AUTOMATIC SNAPSHOTS
+
+ZFS takes a snapshot of the archive every hour (kept 2 days) and every
+day (kept a month). Deleted or overwrote something by mistake? Copy it
+back from the snapshot folder, no download needed:
+
+    ls /srv/balamb/highwind/.zfs/snapshot/            pick a time
+    cp -a /srv/balamb/highwind/.zfs/snapshot/NAME/path/to/file  /srv/balamb/highwind/path/to/
+
+    zfs list -t snapshot       every snapshot and the space it holds
+
+A deleted file keeps using space until the last snapshot holding it
+expires. Snapshots live on the same drive, so they are an undo button,
+not a backup: B2 is the backup.
 
 
 ## REBOOT AND SHUTDOWN
@@ -118,6 +179,17 @@ drive can be added later as a mirror (zpool attach) to repair in place.
       the server as a last resort; the same login works there.
 
 
+## SHARES
+
+    \\bigshell\balamb          the whole archive, READ-ONLY
+    \\bigshell\intake          drop files here (writable)
+    \\bigshell\esthar-intake   sensitive files, only while Esthar is open
+
+All three need the Samba password (`sudo smbpasswd -a raiden` sets it)
+and answer only the home network and Tailscale.
+
+
 ## STILL TO SET UP
 
-Samba (shares for the PC), then maybe Syncthing.
+The sender (hashes a folder on the PC and copies it into intake), then
+per-machine checkers and a status page. Maybe Syncthing.
