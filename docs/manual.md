@@ -32,6 +32,7 @@ reinstall. The B2 backup copies are encrypted separately with the Restic key.
     /srv/balamb/esthar      Esthar realm (encrypted, see above)
     /srv/balamb/intake      the intake share: files waiting for Fulton
     /srv/balamb/registry    Fulton's registry, plans and reports
+    /srv/tanker             Tanker: casual holding space, NOT the archive
     ~/bigshell-config       this theme, its commands and this manual
 
 The system itself (Ubuntu) lives on the small NVMe drive. The archive
@@ -115,13 +116,28 @@ is retired once Big Shell has its own verified backup:
 `balamb-pull retire`. The PCs' old snapshots stay in B2.
 
 
+## TANKER: CASUAL HOLDING SPACE
+
+Tanker is for things that don't belong in the archive: a moving
+inventory, files parked for a while, anything you just want on the
+server. Drop them in \\bigshell\tanker (or /srv/tanker over SSH).
+
+  - Fulton never touches it, and nothing in it is catalogued.
+  - It is NOT backed up to B2. Its only undo is the automatic snapshots
+    below, which live on the same drive. If the drive dies, Tanker is
+    gone. Anything you can't lose belongs in the archive instead: move
+    it to intake and file it with Fulton.
+
+    zfs list balamb/tanker      how much space Tanker uses
+
+
 ## UNDO: AUTOMATIC SNAPSHOTS
 
 ZFS takes a snapshot of the archive every hour (kept 2 days) and every
 day (kept a month). Deleted or overwrote something by mistake? Copy it
 back from the snapshot folder, no download needed:
 
-    ls /srv/balamb/highwind/.zfs/snapshot/            pick a time
+    ls /srv/balamb/highwind/.zfs/snapshot/            pick a time (Tanker: /srv/tanker/.zfs/snapshot/)
     cp -a /srv/balamb/highwind/.zfs/snapshot/NAME/path/to/file  /srv/balamb/highwind/path/to/
 
     zfs list -t snapshot       every snapshot and the space it holds
@@ -184,8 +200,9 @@ drive can be added later as a mirror (zpool attach) to repair in place.
     \\bigshell\balamb          the whole archive, READ-ONLY
     \\bigshell\intake          drop files here (writable)
     \\bigshell\esthar-intake   sensitive files, only while Esthar is open
+    \\bigshell\tanker          casual holding space (writable)
 
-All three need the Samba password (`sudo smbpasswd -a raiden` sets it)
+All of them need the Samba password (`sudo smbpasswd -a raiden` sets it)
 and answer only the home network and Tailscale.
 
 
