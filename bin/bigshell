@@ -56,6 +56,7 @@ sub "  http://bigshell"    "Fulton in a browser, on any device with Tailscale"
 sub "  \\\\bigshell\\intake"  "drop files here from Explorer, then file them"
 sub "  \\\\bigshell\\esthar-intake" "sensitive files (only while Esthar is open)"
 sub "  fulton plans"       "every plan and whether it is verified"
+sub "  \\\\bigshell\\tanker"  "casual holding space (snapshots, no B2)"
 gap
 head_ "MONITOR (the server's own screen, from SSH)"
 cmd monitor       "share one session with the monitor and join it"

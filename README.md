@@ -15,7 +15,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/manual` + `docs/manual.md` | The server manual: `manual`, or `manual WORD` to jump to a topic |
 | `bin/balamb-backup` + `server/` | Big Shell backs `/srv/balamb` up to B2 nightly (Esthar as its own snapshot, only while unlocked), then verifies filed batches with Fulton; monthly 50-file spot check. Install with `./install.sh --backup` |
 | `server/fulton.service.in` | Fulton as a service, reached at `http://bigshell` through Tailscale Serve (it listens on 127.0.0.1 only). Install with `./install.sh --fulton` |
-| `server/samba-intake.conf.in` | Writable `intake` and `esthar-intake` Samba shares (the latter only opens while Esthar is unlocked). Install with `./install.sh --intake` |
+| `server/samba-intake.conf.in` | Writable `intake`, `esthar-intake` (only opens while Esthar is unlocked) and `tanker` Samba shares. Tanker is the `balamb/tanker` dataset at `/srv/tanker`: casual holding space outside the archive, snapshotted but not backed up to B2. Install with `./install.sh --intake` |
 | `server/sanoid.conf` | Automatic ZFS snapshots: hourly kept 2 days, daily kept a month. Install with `./install.sh --snapshots` |
 | `bin/balamb-pull` | The old nightly pull of the PCs' B2 backups into `/srv/balamb`. Skips Big Shell's own snapshots; `balamb-pull retire` switches it off |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
