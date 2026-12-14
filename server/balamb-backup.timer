@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Balamb backup from Big Shell to B2
+
+[Timer]
+OnCalendar=*-*-* 01:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

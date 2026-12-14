@@ -13,7 +13,11 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/phase` | Show or set the phase box (CAUTION / EVASION / ALERT) |
 | `bin/esthar` | Lock and unlock the encrypted Esthar realm (`esthar`, `esthar unlock`, `esthar lock`) |
 | `bin/manual` + `docs/manual.md` | The server manual: `manual`, or `manual WORD` to jump to a topic |
-| `bin/balamb-pull` + `server/` | Nightly pull of every drive's newest B2 backup into `/srv/balamb` (never deletes). Install with `./install.sh --pull` |
+| `bin/balamb-backup` + `server/` | Big Shell backs `/srv/balamb` up to B2 nightly (Esthar as its own snapshot, only while unlocked), then verifies filed batches with Fulton; monthly 50-file spot check. Install with `./install.sh --backup` |
+| `server/fulton.service.in` | Fulton as a service, reached at `http://bigshell` through Tailscale Serve (it listens on 127.0.0.1 only). Install with `./install.sh --fulton` |
+| `server/samba-intake.conf.in` | Writable `intake` and `esthar-intake` Samba shares (the latter only opens while Esthar is unlocked). Install with `./install.sh --intake` |
+| `server/sanoid.conf` | Automatic ZFS snapshots: hourly kept 2 days, daily kept a month. Install with `./install.sh --snapshots` |
+| `bin/balamb-pull` | The old nightly pull of the PCs' B2 backups into `/srv/balamb`. Skips Big Shell's own snapshots; `balamb-pull retire` switches it off |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
 | `bin/gui` + `gui/` | Graphical desktop for the monitor (Openbox, tint2 bar, Alacritty). Install with `./install.sh --gui`, start with `gui` |
 | `console/` | Monitor colours, Terminus font, quiet kernel messages |
@@ -27,6 +31,7 @@ cd ~/bigshell-config && git pull && ./install.sh                         # every
 ./install.sh --console                                                   # monitor parts (sudo)
 ./install.sh --gui                                                       # graphical desktop packages (sudo)
 ./install.sh --pull                                                      # nightly pull of the B2 backups (sudo)
+./install.sh --backup --intake --snapshots --fulton                      # Big Shell as the original (sudo)
 ```
 
 Files are symlinked from the repo, so after a `git pull` the new version is live.

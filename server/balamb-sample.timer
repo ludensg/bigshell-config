@@ -1,0 +1,9 @@
+[Unit]
+Description=Monthly Balamb restore spot check (first Sunday, 4 AM)
+
+[Timer]
+OnCalendar=Sun *-*-01..07 04:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

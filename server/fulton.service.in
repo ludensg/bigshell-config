@@ -1,0 +1,16 @@
+[Unit]
+Description=Fulton, the Balamb intake app (opened in a browser over Tailscale)
+Wants=network-online.target
+After=network-online.target zfs-mount.service
+
+[Service]
+User=@USER@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+# FULTON_HOSTS: the names Fulton answers to (written by install.sh --fulton from tailscale status)
+EnvironmentFile=-/etc/bigshell/fulton.env
+ExecStart=@FULTON@ gui --no-browser --port 47800
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
