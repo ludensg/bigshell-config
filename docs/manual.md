@@ -84,10 +84,59 @@ server needs a GitHub sign-in once: `gh auth login`):
     ./install.sh --fulton                                start it as a service
 
 
+## REORGANISING BALAMB BY HAND
+
+You can tidy Balamb directly, without going through Fulton. The archive
+is read-only until you flip the switch, so changes are always deliberate:
+
+    balamb               read-only or writable?
+    balamb unlock        writable for 4 hours (balamb unlock 8, or 0 = until locked)
+    balamb lock          read-only again, and Fulton catches up right away
+
+While it's unlocked, open \\bigshell\balamb-edit in Explorer and work as
+usual: make subfolders, move, rename, add files. Moves inside the share
+happen on the server, so even big folders move instantly. Esthar and the
+registry never appear there (a locked Esthar is an empty folder, and
+anything put in it would land unencrypted); reorganise Esthar on the
+server itself, after `esthar unlock`. A reboot always starts read-only.
+You can also work in a terminal or the `gui` desktop as raiden.
+
+When you lock it again (and every night before the backup), Fulton
+reconciles:
+
+  - Moves and renames are found by hash, and the registry follows them.
+    A new subfolder name (say "Funny" inside a trip folder) becomes a
+    tag suggestion; accept it on the Check screen or with
+    `fulton reconcile --accept-tags`.
+  - A file you add inside a filed folder joins that batch. A folder you
+    add on its own shows up as "not catalogued yet"; catalogue it where
+    it is with `fulton adopt PATH` (or the button on the Check screen).
+  - A file that is gone with no recorded deletion is brought back, from
+    the newest ZFS snapshot or else from B2, into a `_recovered` folder
+    next to where it lived. Look at it there: move it back where it
+    belongs, or delete it from `_recovered` to confirm you meant to delete
+    it. Nothing is ever deleted by Fulton.
+  - If more than a tenth of the archive (or 25 files) vanishes at once,
+    Fulton brings nothing back and raises an alarm instead: that looks
+    like a missing disk, not a tidy-up. Check `zpool status`.
+  - Files edited in place and exact duplicates are listed, not touched.
+
+Esthar is only checked while it is unlocked; a locked night leaves it
+alone. Run it yourself any time:
+
+    fulton reconcile --dry-run   what it would do, changing nothing
+    fulton reconcile             do it now
+    fulton adopt PATH            catalogue a hand-added folder in place
+    balamb-backup last           how last night's reconcile went
+
+The `status` board shows "missing files" in yellow if a night found
+missing files it couldn't bring back.
+
+
 ## BACKUPS
 
-Every night at 1:30 AM Big Shell backs up /srv/balamb to B2 (Restic),
-then verifies every filed batch that isn't verified yet. "Verified" means
+Every night at 1:30 AM Big Shell reconciles hand changes (see above),
+backs up /srv/balamb to B2 (Restic), then verifies every filed batch that isn't verified yet. "Verified" means
 all three of these passed:
 
   - the snapshot finished,
@@ -97,7 +146,8 @@ all three of these passed:
 Esthar is backed up as its own snapshot, and only while it is unlocked.
 A locked night just skips it; unlock it and run `balamb-backup`.
 
-    balamb-backup             back up now (and verify)
+    balamb-backup             reconcile, back up now, and verify
+    balamb-backup reconcile   reconcile only
     balamb-backup last        when it last ran and how it went
     balamb-backup verify      verify only
     balamb-backup sample      spot check: 50 random files from B2
@@ -198,6 +248,7 @@ drive can be added later as a mirror (zpool attach) to repair in place.
 ## SHARES
 
     \\bigshell\balamb          the whole archive, READ-ONLY
+    \\bigshell\balamb-edit     the archive, writable, only after `balamb unlock`
     \\bigshell\intake          drop files here (writable)
     \\bigshell\esthar-intake   sensitive files, only while Esthar is open
     \\bigshell\tanker          casual holding space (writable)

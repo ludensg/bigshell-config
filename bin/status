@@ -52,6 +52,8 @@ pl=""; pr=""; [ -r "$HOME/.cache/bigshell/pull-last" ] && read -r pl pr _ < "$HO
 [ "${pr:-}" = "retired:" ] && { pl=""; pr=""; }      # Big Shell backs itself up now
 # verify of filed batches against B2 (balamb-backup / fulton verify): "<iso time> ok|failed ..."
 vr=""; [ -r "$HOME/.cache/bigshell/verify-last" ] && read -r _ vr _ < "$HOME/.cache/bigshell/verify-last"
+# nightly reconcile of hand changes (balamb-backup): "<iso time> ok|attention|failed"
+rr=""; [ -r "$HOME/.cache/bigshell/reconcile-last" ] && read -r _ rr _ < "$HOME/.cache/bigshell/reconcile-last"
 s_syn=off; [ "$syn" = active ] && s_syn=ok
 if [ -n "$bk" ]; then age=$(( ( $(date +%s) - $(date -d "$bk" +%s 2>/dev/null || echo 0) ) / 3600 )); s_syn=ok; [ "$age" -ge 48 ] && s_syn=look; fi
 if [ -n "$pl" ]; then page=$(( ( $(date +%s) - $(date -d "$pl" +%s 2>/dev/null || echo 0) ) / 3600 ))
@@ -100,11 +102,11 @@ sect "$s_net" "NETWORK" "${C7}${lan:-${C9}no lan}$N${sep}${C8}tailnet$N ${ts:-${
 if [ -n "$pool" ]; then sect "$s_sto" "STORAGE" "${C8}pool$N $pn $(col $s_sto)${phl,,}$N  $(meter "$pc" "$mw") ${C15}$pa/$ps$N"
   more "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N"
 else sect "$s_sto" "STORAGE" "${C8}sys $N $(meter "$rootp" "$mw") ${C15}$rooth$N${sep}${C8}pool not created yet$N"; fi
-sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" || echo "${C8}syncthing not set up")${sep}$( [ -n "$bk" ] && echo "${C7}backup ${age}h ago" || { [ -z "$pl" ] && echo "${C8}no backup record yet"; })$( [ -n "$pl" ] && { [ "$pr" = ok ] && echo "${bk:+$sep}${C7}pulled ${page}h ago" || echo "${bk:+$sep}${C11}last pull failed${N}"; })$( [ "$vr" = failed ] && echo "${sep}${C9}verify failed${N} ${C8}(balamb-backup last)${N}")"
+sect "$s_syn" "SYNC" "$( [ "$syn" = active ] && echo "${C7}syncthing running" || echo "${C8}syncthing not set up")${sep}$( [ -n "$bk" ] && echo "${C7}backup ${age}h ago" || { [ -z "$pl" ] && echo "${C8}no backup record yet"; })$( [ -n "$pl" ] && { [ "$pr" = ok ] && echo "${bk:+$sep}${C7}pulled ${page}h ago" || echo "${bk:+$sep}${C11}last pull failed${N}"; })$( [ "$vr" = failed ] && echo "${sep}${C9}verify failed${N} ${C8}(balamb-backup last)${N}")$( [ "$rr" = attention ] && echo "${sep}${C11}missing files${N} ${C8}(fulton reconcile --dry-run)${N}")$( [ "$rr" = failed ] && echo "${sep}${C11}reconcile failed${N} ${C8}(balamb-backup last)${N}")"
 sect "$s_shr" "SHARES" "$( [ "$smb" = active ] && echo "${C7}samba running" || echo "${C8}samba not set up")"
 sect "$s_upd" "UPDATES" "$( [ "$upn" -gt 0 ] && echo "${C11}$upn pending" || echo "${C7}up to date")$( [ $reboot = yes ] && echo "${sep}${C11}reboot required")"
 gap
-sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")$( [ $eslock = yes ] && echo "${sep}${C11}esthar locked${N} ${C8}(esthar unlock)${N}")"
+sect "$s_bal" "BALAMB" "$( [ "$s_bal" = ok ] && echo "${C7}$broot" || echo "${C8}not on this server yet")$( [ $eslock = yes ] && echo "${sep}${C11}esthar locked${N} ${C8}(esthar unlock)${N}")$( [ -e /run/bigshell/balamb-writable ] && echo "${sep}${C11}writable${N} ${C8}(balamb lock)${N}")"
 gap
 rule "$bl"
 printf '  %s%s%s ok  %s%s%s check  %s%s%s alert  %s%s%s not set up%s\n' "$C2" "$mk" "$C8" "$C13" "$mk" "$C8" "$C9" "$mk" "$C8" "$C8" "$mk" "$C8" "$N"

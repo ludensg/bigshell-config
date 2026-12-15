@@ -13,7 +13,8 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `bin/phase` | Show or set the phase box (CAUTION / EVASION / ALERT) |
 | `bin/esthar` | Lock and unlock the encrypted Esthar realm (`esthar`, `esthar unlock`, `esthar lock`) |
 | `bin/manual` + `docs/manual.md` | The server manual: `manual`, or `manual WORD` to jump to a topic |
-| `bin/balamb-backup` + `server/` | Big Shell backs `/srv/balamb` up to B2 nightly (Esthar as its own snapshot, only while unlocked), then verifies filed batches with Fulton; monthly 50-file spot check. Install with `./install.sh --backup` |
+| `bin/balamb-backup` + `server/` | Big Shell reconciles hand changes with Fulton, then backs `/srv/balamb` up to B2 nightly (Esthar as its own snapshot, only while unlocked), then verifies filed batches with Fulton; monthly 50-file spot check. Install with `./install.sh --backup` |
+| `bin/balamb` | The archive's read/write switch: `balamb unlock [hours]` opens `\\bigshell\balamb-edit` (Esthar and the registry hidden), `balamb lock` closes it and runs `fulton reconcile`. The switch lives in /run, so a reboot is read-only. Share from `./install.sh --intake` |
 | `server/fulton.service.in` | Fulton as a service, reached at `http://bigshell` through Tailscale Serve (it listens on 127.0.0.1 only). Install with `./install.sh --fulton` |
 | `server/samba-intake.conf.in` | Writable `intake`, `esthar-intake` (only opens while Esthar is unlocked) and `tanker` Samba shares. Tanker is the `balamb/tanker` dataset at `/srv/tanker`: casual holding space outside the archive, snapshotted but not backed up to B2. Install with `./install.sh --intake` |
 | `server/sanoid.conf` | Automatic ZFS snapshots: hourly kept 2 days, daily kept a month. Install with `./install.sh --snapshots` |
