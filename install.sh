@@ -144,6 +144,13 @@ print(s["DNSName"].rstrip("."), s["HostName"].lower(), *s.get("TailscaleIPs", []
   sudo install -d /etc/bigshell
   printf 'FULTON_HOSTS=%s\n' "$hosts" | sudo tee /etc/bigshell/fulton.env >/dev/null
   sed "s|@USER@|$USER|; s|@HOME@|$HOME|; s|@FULTON@|$FULTON|" "$REPO/server/fulton.service.in" | sudo tee /etc/systemd/system/fulton.service >/dev/null
+  # the background upload: its own service, so restarting Fulton never stops an upload
+  sed "s|@USER@|$USER|g; s|@HOME@|$HOME|g; s|@REPO@|$REPO|g" "$REPO/server/balamb-upload.service.in" | sudo tee /etc/systemd/system/balamb-upload.service >/dev/null
+  sed "s|@USER@|$USER|g" "$REPO/server/50-bigshell-fulton-upload.rules.in" | sudo tee /etc/polkit-1/rules.d/50-bigshell-fulton-upload.rules >/dev/null
+  sudo chmod 644 /etc/polkit-1/rules.d/50-bigshell-fulton-upload.rules
+  if systemctl is-active -q balamb-upload.service; then
+    warn "an upload is running; it keeps going while Fulton restarts (it is its own service now)"
+  fi
   sudo systemctl daemon-reload && sudo systemctl enable -q fulton.service && sudo systemctl restart fulton.service
   if command -v tailscale >/dev/null && sudo tailscale serve --bg --http=80 http://127.0.0.1:47800 >/dev/null; then
     say "Fulton is running: open http://bigshell in a browser on any of your devices with Tailscale on"
