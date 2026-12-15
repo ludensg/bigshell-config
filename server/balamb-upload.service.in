@@ -1,0 +1,18 @@
+[Unit]
+Description=Fulton's background upload: back up /srv/balamb to B2, then verify filed batches
+Wants=network-online.target
+After=network-online.target zfs-mount.service
+
+[Service]
+# Started by Fulton (systemctl start balamb-upload.service, allowed by the polkit rule that
+# install.sh --fulton puts in place). It runs outside Fulton's service, so restarting or
+# updating Fulton never stops an upload. Fulton follows the log below for its progress bar.
+Type=oneshot
+User=@USER@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=RESTIC_PROGRESS_FPS=0.2
+ExecStartPre=/usr/bin/mkdir -p @HOME@/.cache/bigshell
+ExecStart=@REPO@/bin/balamb-backup --fulton
+StandardOutput=truncate:@HOME@/.cache/bigshell/upload.log
+StandardError=inherit
+Nice=10

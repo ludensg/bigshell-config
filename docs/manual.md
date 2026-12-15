@@ -64,8 +64,12 @@ intake share, Fulton files them, and Big Shell backs them up to B2.
      with the Samba password.
   2. Open http://bigshell in a browser (any device with Tailscale on).
      Point at the folder in intake, plan, fix anything flagged, apply.
-  3. Fulton backs up to B2 and verifies the batch on its own. The Check
-     screen shows each plan as "verified" once all three checks pass.
+  3. Fulton backs up to B2 and verifies the batch on its own, in the
+     background: you can bring in the next folder straight away. The
+     upload is its own service (balamb-upload), so restarting or updating
+     Fulton never stops it. Anything filed while it runs gets a follow-up
+     upload. The Check screen shows each plan as "verified" once all three
+     checks pass.
 
 Sensitive files: `esthar unlock` first, then use \\bigshell\esthar-intake
 instead. It only opens while Esthar is unlocked, so nothing ever lands
@@ -75,6 +79,8 @@ unencrypted.
     fulton verify --pending   verify by hand (the nightly backup does it)
     sudo systemctl restart fulton    if the page stops answering
     journalctl -u fulton -n 30       what Fulton said lately
+    systemctl status balamb-upload   is a background upload running?
+    tail -f ~/.cache/bigshell/upload.log   follow it from the terminal
 
 Install or update Fulton itself (it is a private repository, so the
 server needs a GitHub sign-in once: `gh auth login`):

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # balamb-backup: back up the archive on Big Shell to B2, then verify it.
 #   balamb-backup              reconcile, back up, verify (the nightly timer runs it at 1:30 AM)
-#   balamb-backup --no-verify  back up only (Fulton uses this, it verifies by itself)
+#   balamb-backup --no-verify  back up only (older Fulton versions use this, they verify by themselves)
+#   balamb-backup --fulton     back up, then verify what's waiting (Fulton's background upload service)
 #   balamb-backup verify       verify every filed batch not verified yet
 #   balamb-backup sample       monthly spot check: restic check + 50 random files from B2
 #   balamb-backup reconcile    follow what you reorganised by hand, bring back missing files
@@ -52,10 +53,10 @@ reconcile() {  # follow hand moves/renames, recover missing files; never stops t
   return 0
 }
 
-VERIFY=yes
+VERIFY=yes RECONCILE=yes VPROGRESS=""
 mkdir -p "$CACHE"
 case "${1:-}" in
-  help|-h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
   last) if [ -r "$JSON" ]; then cat "$JSON"; else echo "no backup from this server yet"; fi
         [ -r "$VSTATE" ] && echo "verify: $(cat "$VSTATE")"
         [ -r "$RSTATE" ] && echo "reconcile: $(cat "$RSTATE")"
@@ -67,7 +68,8 @@ case "${1:-}" in
           verify --sample "${2:-50}"; exit ;;
   reconcile) exec 9>"$LOCK"; flock -w 21600 9 || die "another backup is still running"
              reconcile; exit ;;
-  --no-verify) VERIFY=no ;;
+  --no-verify) VERIFY=no RECONCILE=no ;;
+  --fulton) RECONCILE=no VPROGRESS=--progress ;;   # started from Fulton while you file: no reconcile mid-intake
   "") ;;
   *) echo "unknown option $1 (try: balamb-backup help)"; exit 1 ;;
 esac
@@ -91,9 +93,9 @@ esthar_open() {
   [ "$(zfs get -H -o value mounted "$ds" 2>/dev/null)" = yes ]
 }
 
-# Nightly (not when Fulton calls with --no-verify, mid-apply): first catch up
+# Nightly only (not with --no-verify or --fulton, which run mid-intake): first catch up
 # with anything reorganised by hand, so the backup and the registry agree.
-[ "$VERIFY" = yes ] && { say "reconciling hand changes in $ROOT"; reconcile; }
+[ "$RECONCILE" = yes ] && { say "reconciling hand changes in $ROOT"; reconcile; }
 
 # A consistent copy of Fulton's registry: the live file may be mid-write.
 if [ -f "$ROOT/registry/fulton.db" ]; then
@@ -146,7 +148,7 @@ fi
 
 if [ "$VERIFY" = yes ]; then
   say "verifying filed batches that aren't verified yet"
-  verify --pending || { warn "verify found a problem: see above, and keep every original copy"; exit 1; }
+  verify --pending $VPROGRESS || { warn "verify found a problem: see above, and keep every original copy"; exit 1; }
 fi
 [ $main_rc -eq 1 ] && exit 1
 exit $main_rc
