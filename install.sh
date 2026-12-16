@@ -29,8 +29,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-for c in splash phase bigshell gui esthar balamb manual balamb-pull balamb-backup; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
-say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, balamb, manual, balamb-pull, balamb-backup) linked from $REPO"
+for c in splash phase bigshell gui esthar balamb manual balamb-pull balamb-backup fulton-update; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, balamb, manual, balamb-pull, balamb-backup, fulton-update) linked from $REPO"
 
 # point status and desk at the archive once the ZFS pool exists
 [ ! -s "$HOME/.config/bigshell/balamb" ] && [ -d /srv/balamb ] && { mkdir -p "$HOME/.config/bigshell"; echo /srv/balamb > "$HOME/.config/bigshell/balamb"; say "archive found at /srv/balamb"; }

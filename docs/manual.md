@@ -77,7 +77,7 @@ unencrypted.
 
     fulton plans              every plan, and whether it is verified
     fulton verify --pending   verify by hand (the nightly backup does it)
-    sudo systemctl restart fulton    if the page stops answering
+    fulton-update restart     if the page stops answering
     journalctl -u fulton -n 30       what Fulton said lately
     systemctl status balamb-upload   is a background upload running?
     tail -f ~/.cache/bigshell/upload.log   follow it from the terminal
@@ -86,8 +86,17 @@ Install or update Fulton itself (it is a private repository, so the
 server needs a GitHub sign-in once: `gh auth login`):
 
     pipx install git+https://github.com/ludensg/fulton    first time
-    fulton update                                        later
     ./install.sh --fulton                                start it as a service
+    fulton-update                                        later: everything at once
+
+`fulton-update` pulls this config, installs the latest Fulton, and
+restarts it (reinstalling the service first if the config changed). If
+Fulton is in the middle of filing, planning or verifying, it stops and
+tells you to wait; `fulton-update --force` goes ahead anyway. A
+background upload or the nightly backup is its own service and keeps
+running through the restart. `fulton-update check` only says what's new.
+(Plain `fulton update` installs the new version but leaves the old one
+running until Fulton restarts.)
 
 
 ## REORGANISING BALAMB BY HAND
