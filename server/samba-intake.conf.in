@@ -2,6 +2,7 @@
 # The main [balamb] share stays read-only. These are the writable places
 # (balamb-edit only while switched on with `balamb unlock`).
 # Drop files here from Explorer, then file them with Fulton in the browser.
+# [bigshell] gathers all of them into one folder, so one mapped drive is enough.
 
 [intake]
    comment = Balamb intake: drop files here, then file them in Fulton
@@ -74,3 +75,22 @@
    delete veto files = no
    root preexec = /usr/local/sbin/bigshell-balamb-open
    root preexec close = yes
+
+# One drive for everything: map \\bigshell\bigshell (or \\<tailscale ip>\bigshell)
+# and it shows balamb, balamb-edit, intake, esthar-intake and tanker as folders.
+# Each folder is a DFS link: Samba doesn't open it itself, it tells Windows
+# "that folder is really the share \\bigshell\intake", and Windows connects to
+# that share. So every folder keeps its own share's rules exactly: balamb stays
+# read-only, esthar-intake still refuses while Esthar is locked, balamb-edit only
+# opens after `balamb unlock`. No wide links, no symlinks that Samba follows.
+# The top level is read-only, so nothing can be dropped loose next to the folders.
+[bigshell]
+   comment = Big Shell: every share in one drive
+   path = @DRIVE@
+   browseable = yes
+   read only = yes
+   msdfs root = yes
+   guest ok = no
+   valid users = @USER@
+   hosts allow = 127.0.0.1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10
+   hosts deny = ALL

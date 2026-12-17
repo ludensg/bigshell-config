@@ -4,7 +4,8 @@
 #   ./install.sh --console  also the monitor's colours, font and quiet kernel messages (sudo).
 #   ./install.sh --pull     also the nightly pull of the B2 backups into /srv/balamb (sudo).
 #   ./install.sh --backup   Big Shell backs itself up to B2 nightly and verifies; monthly spot check (sudo).
-#   ./install.sh --intake   the writable intake, esthar-intake, tanker and balamb-edit Samba shares (sudo);
+#   ./install.sh --intake   the writable intake, esthar-intake, tanker and balamb-edit Samba shares (sudo),
+#                           plus \\bigshell\bigshell, one drive that holds all of them;
 #                           creates the Tanker dataset (/srv/tanker, snapshots, no B2) if missing.
 #   ./install.sh --snapshots  automatic ZFS snapshots: hourly kept 2 days, daily kept a month (sudo).
 #   ./install.sh --fulton   run Fulton as a service, opened at http://bigshell over Tailscale (sudo).
@@ -17,6 +18,7 @@ has() { local o; for o in "${OPTS[@]}"; do [ "$o" = "$1" ] && return 0; done; re
 OPTS=("$@")
 ROOT=${BALAMB_ROOT:-/srv/balamb}
 TANKER=${BS_TANKER:-/srv/tanker}
+DRIVE=${BS_DRIVE:-/var/lib/bigshell/drive}   # the one-drive share's folder of DFS links
 
 link() {  # link SOURCE TARGET, backing up a real file once
   mkdir -p "$(dirname "$2")"
@@ -110,13 +112,26 @@ if has --intake; then
   [ -d "$TANKER" ] && sudo chown "$USER:$USER" "$TANKER"
   sudo install -m755 "$REPO/server/bigshell-esthar-open" /usr/local/sbin/bigshell-esthar-open
   sudo install -m755 "$REPO/server/bigshell-balamb-open" /usr/local/sbin/bigshell-balamb-open
-  sed "s|@USER@|$USER|g; s|@ROOT@|$ROOT|g; s|@ESTHAR@|${BS_ESTHAR:-balamb/esthar}|g; s|@TANKER@|$TANKER|g" "$REPO/server/samba-intake.conf.in" \
+  sed "s|@USER@|$USER|g; s|@ROOT@|$ROOT|g; s|@ESTHAR@|${BS_ESTHAR:-balamb/esthar}|g; s|@TANKER@|$TANKER|g; s|@DRIVE@|$DRIVE|g" "$REPO/server/samba-intake.conf.in" \
     | sudo tee /etc/samba/bigshell-intake.conf >/dev/null
+  # One drive (\\bigshell\bigshell): a root-owned folder of DFS links, one per share.
+  # Windows follows each link to the real share, so the PC must be able to reach
+  # the address in the link: the Tailscale IP works at home and away.
+  # Set BS_SHARE_HOST to use another name (e.g. BS_SHARE_HOST=bigshell).
+  host=${BS_SHARE_HOST:-$(tailscale ip -4 2>/dev/null | head -n1 || true)}
+  host=${host:-$(hostname)}
+  sudo install -d -o root -g root -m755 "$DRIVE"
+  for s in balamb balamb-edit intake esthar-intake tanker; do
+    sudo ln -sfn "msdfs:$host\\$s" "$DRIVE/$s"
+  done
+  grep -q '^[[:space:]]*\[balamb\]' /etc/samba/smb.conf ||
+    warn "there's no [balamb] share in /etc/samba/smb.conf, so the balamb folder in \\\\bigshell\\bigshell won't open"
   grep -q '^[[:space:]]*include = /etc/samba/bigshell-intake.conf' /etc/samba/smb.conf ||
     printf '\n# Big Shell intake shares (bigshell-config)\ninclude = /etc/samba/bigshell-intake.conf\n' | sudo tee -a /etc/samba/smb.conf >/dev/null
   if sudo testparm -s >/dev/null 2>&1; then
     sudo systemctl reload smbd
     say "shares on: \\\\bigshell\\intake, \\\\bigshell\\esthar-intake, \\\\bigshell\\tanker, and \\\\bigshell\\balamb-edit after 'balamb unlock' (sign in as $USER)"
+    say "one drive for all of them: map \\\\$host\\bigshell (its folders point at \\\\$host\\<share>)"
   else
     warn "testparm found a problem in the Samba settings: run 'sudo testparm -s' and fix it before anything else"
   fi

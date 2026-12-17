@@ -57,6 +57,7 @@ cmd manual        "the Big Shell manual; manual WORD jumps to a topic"
 gap
 head_ "FULTON AND INTAKE"
 sub "  http://bigshell"    "Fulton in a browser, on any device with Tailscale"
+sub "  \\\\bigshell\\bigshell" "one drive with every share below as a folder"
 sub "  \\\\bigshell\\intake"  "drop files here from Explorer, then file them"
 sub "  \\\\bigshell\\esthar-intake" "sensitive files (only while Esthar is open)"
 sub "  \\\\bigshell\\balamb-edit" "reorganise the archive (only after balamb unlock)"

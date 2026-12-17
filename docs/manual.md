@@ -267,6 +267,19 @@ drive can be added later as a mirror (zpool attach) to repair in place.
     \\bigshell\intake          drop files here (writable)
     \\bigshell\esthar-intake   sensitive files, only while Esthar is open
     \\bigshell\tanker          casual holding space (writable)
+    \\bigshell\bigshell        ALL of the above in one drive (map this one)
+
+\\bigshell\bigshell is the one to map as a drive letter on the PC. Its
+folders are DFS links to the shares above, so each folder keeps its own
+rules: balamb is still read-only, esthar-intake still refuses while Esthar
+is locked, balamb-edit only opens after `balamb unlock`. You can't drop
+files loose at the top; open a folder first. Moving a file from one folder
+to another (say intake to tanker) is a copy then delete, not instant,
+because they are different shares underneath.
+
+On the PC (PowerShell; asks for the Samba password):
+
+    net use Z: \\100.122.19.89\bigshell /user:raiden /persistent:yes
 
 All of them need the Samba password (`sudo smbpasswd -a raiden` sets it)
 and answer only the home network and Tailscale.
