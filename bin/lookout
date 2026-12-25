@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""lookout: sees whether Big Shell's own jobs went well, and leaves a report for the laptop.
+  lookout          look now and say what is wrong (writes nothing)
+  lookout write    look, and leave the report on Tanker (the hourly timer runs this)
+  lookout test     leave a pretend failure there; the next hourly look replaces it
+A program on the laptop reads the report and shows a notice. Nothing is sent outside.
+It changes nothing on the server except that one file.
+"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+HOME = pathlib.Path.home()
+CACHE = HOME / ".cache/bigshell"
+REPORT = pathlib.Path(os.environ.get("BS_TANKER", "/srv/tanker")) / "big-shell-report.json"
+POOL = os.environ.get("BS_POOL", "balamb")
+HOUR = 3600
+JOBS = {"balamb-backup.timer": "The nightly backup is switched off",
+        "balamb-sample.timer": "The monthly restore check is switched off",
+        "sanoid.timer": "The automatic snapshots are switched off",
+        "fulton.service": "Fulton is not running",
+        "smbd.service": "The network shares are not running"}
+
+
+def ask(*command):
+    """What a command prints, or None when it can't be run or fails."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def words(name):
+    """The words of one of balamb-backup's small records, or none."""
+    try:
+        return (CACHE / name).read_text().split()
+    except OSError:
+        return []
+
+
+def age(moment):
+    try:
+        return time.time() - datetime.fromisoformat(moment).timestamp()
+    except ValueError:
+        return float("inf")
+
+
+def state(unit):
+    """`systemctl is-active` also exits with an error when it answers "inactive"."""
+    try:
+        return subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def backup():
+    try:
+        result = json.loads((CACHE / "backup-last.json").read_text()).get("result")
+    except (OSError, ValueError):
+        result = None
+    if result == "failed":
+        yield "The last backup to the cloud failed"
+    elif result == "warn":
+        yield "The last backup to the cloud could not read some files"
+    last = words("backup-last")
+    # A large upload may take more than a night, so a running one gets more time.
+    running = any(state(unit) == "activating" for unit in ("balamb-backup.service", "balamb-upload.service"))
+    if not last:
+        yield "There is no record of a good backup"
+    elif age(last[0]) > (72 if running else 30) * HOUR:
+        yield "There was no good backup for more than %d hours" % (72 if running else 30)
+    if words("verify-last")[1:2] == ["failed"]:
+        yield "A check of the backup found a problem. Keep every original copy"
+    outcome = words("reconcile-last")[1:2]
+    if outcome == ["attention"]:
+        yield "Files are missing from the archive"
+    elif outcome == ["failed"]:
+        yield "Fulton could not catch up with the archive"
+
+
+def jobs():
+    for unit, problem in JOBS.items():
+        if state(unit) not in ("active", "activating", "reloading"):
+            yield problem
+    listed = ask("systemctl", "list-units", "--state=failed", "--no-legend", "--plain")
+    if listed is None:
+        yield "The list of failed jobs could not be read"
+    for row in (listed or "").splitlines():
+        unit = row.split()[0] if row.split() else ""
+        if unit and unit != "bigshell-lookout.service" and unit not in JOBS:
+            yield "This job failed: " + unit
+
+
+def drives():
+    health = ask("zpool", "status", "-x", POOL)
+    if health is None or "is healthy" not in health:
+        yield "The archive's drive reports a problem"
+    else:
+        newest = ask("zfs", "list", "-Hp", "-d", "1", "-t", "snapshot", "-o", "creation", "-S", "creation", POOL)
+        first = (newest or "").split()
+        if not first or time.time() - int(first[0]) > 3 * HOUR:
+            yield "There was no new snapshot for more than 3 hours"
+        full = (ask("zpool", "list", "-H", "-o", "cap", POOL) or "").rstrip("%")
+        if full.isdigit() and int(full) >= 85:
+            yield "The archive's drive is %s%% full" % full
+    disk = os.statvfs("/")
+    used = 100 - 100 * disk.f_bavail // disk.f_blocks
+    if used >= 90:
+        yield "The system drive is %d%% full" % used
+
+
+def look():
+    return [*backup(), *jobs(), *drives()]
+
+
+def write(problems):
+    """Replace the report in one step, so that a reader never sees half of it."""
+    new = REPORT.with_name(".big-shell-report.new")
+    try:
+        new.write_text(json.dumps({"when": datetime.now().astimezone().isoformat(timespec="seconds"), "problems": problems}) + "\n")
+        new.chmod(0o644)
+        new.replace(REPORT)
+    except OSError as problem:
+        sys.exit("The report could not be written: %s" % problem)
+
+
+def main(args):
+    what = args[0] if args else ""
+    if what not in ("", "write", "test"):
+        print(__doc__.strip())
+        return None if what in ("help", "-h", "--help") else sys.exit(1)
+    if what == "test":
+        write(["This is only a test"])
+        return print("A pretend failure lies in %s. The real report comes back at twenty past the hour, or now with: lookout write" % REPORT)
+    problems = look()
+    print("\n".join(problems) or "All is well")
+    if what:
+        write(problems)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

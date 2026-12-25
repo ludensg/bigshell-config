@@ -18,6 +18,7 @@ The node theme for **Big Shell**, the home server: an original look inspired by 
 | `server/fulton.service.in` | Fulton as a service, reached at `http://bigshell` through Tailscale Serve (it listens on 127.0.0.1 only). Install with `./install.sh --fulton`; later, `fulton-update` pulls this repo, updates Fulton and restarts it (it waits if Fulton is busy) |
 | `server/samba-intake.conf.in` | Writable `intake`, `esthar-intake` (only opens while Esthar is unlocked) and `tanker` Samba shares. Tanker is the `balamb/tanker` dataset at `/srv/tanker`: casual holding space outside the archive, snapshotted but not backed up to B2. Install with `./install.sh --intake` |
 | `server/sanoid.conf` | Automatic ZFS snapshots: hourly kept 2 days, daily kept a month. Install with `./install.sh --snapshots` |
+| `bin/lookout` | Checks every hour whether the backup, the snapshots, the services and the drives are well, and leaves `big-shell-report.json` on Tanker. The laptop reads it and shows a notice. Install with `./install.sh --lookout` |
 | `bin/balamb-pull` | The old nightly pull of the PCs' B2 backups into `/srv/balamb`. Skips Big Shell's own snapshots; `balamb-pull retire` switches it off |
 | `bin/bigshell` | Dictionary of all the commands; `bigshell update` pulls and reinstalls |
 | `bin/gui` + `gui/` | Graphical desktop for the monitor (Openbox, tint2 bar, Alacritty). Install with `./install.sh --gui`, start with `gui` |
@@ -32,7 +33,7 @@ cd ~/bigshell-config && git pull && ./install.sh                         # every
 ./install.sh --console                                                   # monitor parts (sudo)
 ./install.sh --gui                                                       # graphical desktop packages (sudo)
 ./install.sh --pull                                                      # nightly pull of the B2 backups (sudo)
-./install.sh --backup --intake --snapshots --fulton                      # Big Shell as the original (sudo)
+./install.sh --backup --intake --snapshots --lookout --fulton            # Big Shell as the original (sudo)
 ```
 
 Files are symlinked from the repo, so after a `git pull` the new version is live.
