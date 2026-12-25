@@ -172,6 +172,14 @@ from B2 and compares their hashes. The `status` board shows the last
 backup, and "verify failed" in red if a check ever fails. If it does:
 keep every original copy, and get help with `balamb-backup last`.
 
+Every hour `lookout` checks the last backup, its verification, the
+snapshots, the services and the drives, and leaves a short report on
+Tanker. The laptop reads it and shows a notice when
+something is wrong. It does not warn about a locked Esthar.
+
+    lookout                   look now
+    lookout test              leave a pretend failure for the laptop to find
+
 Nothing here ever forgets or prunes snapshots. The backup settings and
 password are in ~/.config/balamb/ (private) and in the password manager.
 Never put them in this repo.

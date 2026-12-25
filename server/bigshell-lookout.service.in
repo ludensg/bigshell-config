@@ -1,0 +1,9 @@
+[Unit]
+Description=See whether Big Shell's own jobs went well, and leave a report for the laptop
+After=zfs-mount.service
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@REPO@/bin/lookout write
+Nice=10

@@ -7,6 +7,7 @@
 #   ./install.sh --intake   the writable intake, esthar-intake, tanker and balamb-edit Samba shares (sudo);
 #                           creates the Tanker dataset (/srv/tanker, snapshots, no B2) if missing.
 #   ./install.sh --snapshots  automatic ZFS snapshots: hourly kept 2 days, daily kept a month (sudo).
+#   ./install.sh --lookout  look after the jobs every hour and leave a report on Tanker for the laptop (sudo).
 #   ./install.sh --fulton   run Fulton as a service, opened at http://bigshell over Tailscale (sudo).
 # Options can be combined. Safe to run again after every `git pull`.
 set -euo pipefail
@@ -29,8 +30,8 @@ link "$REPO/shell/banner.sh" "$HOME/.config/bigshell/banner.sh"
 link "$REPO/bin/status"      "$HOME/.local/bin/status"
 link "$REPO/bin/desk"        "$HOME/.local/bin/desk"
 link "$REPO/bin/monitor"     "$HOME/.local/bin/monitor"
-for c in splash phase bigshell gui esthar balamb manual balamb-pull balamb-backup fulton-update; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
-say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, balamb, manual, balamb-pull, balamb-backup, fulton-update) linked from $REPO"
+for c in splash phase bigshell gui esthar balamb manual balamb-pull balamb-backup fulton-update lookout; do link "$REPO/bin/$c" "$HOME/.local/bin/$c"; done
+say "prompt, banner and commands (status, desk, monitor, splash, phase, bigshell, gui, esthar, balamb, manual, balamb-pull, balamb-backup, fulton-update, lookout) linked from $REPO"
 
 # point status and desk at the archive once the ZFS pool exists
 [ ! -s "$HOME/.config/bigshell/balamb" ] && [ -d /srv/balamb ] && { mkdir -p "$HOME/.config/bigshell"; echo /srv/balamb > "$HOME/.config/bigshell/balamb"; say "archive found at /srv/balamb"; }
@@ -129,6 +130,13 @@ if has --snapshots; then
   sudo install -Dm644 "$REPO/server/sanoid.conf" /etc/sanoid/sanoid.conf
   sudo systemctl enable -q --now sanoid.timer
   say "automatic snapshots on: hourly kept 2 days, daily kept a month (list them: zfs list -t snapshot)"
+fi
+
+if has --lookout; then
+  sed "s|@USER@|$USER|; s|@REPO@|$REPO|" "$REPO/server/bigshell-lookout.service.in" | sudo tee /etc/systemd/system/bigshell-lookout.service >/dev/null
+  sudo install -m644 "$REPO/server/bigshell-lookout.timer" /etc/systemd/system/bigshell-lookout.timer
+  sudo systemctl daemon-reload && sudo systemctl enable -q --now bigshell-lookout.timer && sudo systemctl start bigshell-lookout.service
+  say "the jobs are looked after every hour; what it sees now: $("$REPO/bin/lookout" | paste -sd ';')"
 fi
 
 if has --fulton; then
